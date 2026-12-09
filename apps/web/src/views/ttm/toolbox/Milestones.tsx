@@ -8,18 +8,119 @@ import { Card } from "../ui";
 // CDC: "Developmental milestones are things most children (75% or more) can
 // do by a certain age."
 const CDC_MOVEMENT: { age: string; slug: string; items: string[] }[] = [
-  { age: "2 mo", slug: "2-months", items: ["Holds head up when on tummy", "Moves both arms and both legs", "Opens hands briefly"] },
-  { age: "4 mo", slug: "4-months", items: ["Holds head steady without support when you are holding him", "Holds a toy when you put it in his hand", "Uses his arm to swing at toys", "Brings hands to mouth", "Pushes up onto elbows/forearms when on tummy"] },
-  { age: "6 mo", slug: "6-months", items: ["Rolls from tummy to back", "Pushes up with straight arms when on tummy", "Leans on hands to support herself when sitting"] },
-  { age: "9 mo", slug: "9-months", items: ["Gets to a sitting position by herself", "Moves things from one hand to her other hand", "Uses fingers to “rake” food towards himself", "Sits without support"] },
-  { age: "12 mo", slug: "1-year", items: ["Pulls up to stand", "Walks, holding on to furniture", "Drinks from a cup without a lid, as you hold it", "Picks things up between thumb and pointer finger, like small bits of food"] },
-  { age: "15 mo", slug: "15-months", items: ["Takes a few steps on his own", "Uses fingers to feed herself some food"] },
-  { age: "18 mo", slug: "18-months", items: ["Walks without holding on to anyone or anything", "Scribbles", "Drinks from a cup without a lid and may spill sometimes", "Feeds himself with his fingers", "Tries to use a spoon", "Climbs on and off a couch or chair without help"] },
-  { age: "2 yr", slug: "2-years", items: ["Kicks a ball", "Runs", "Walks (not climbs) up a few stairs with or without help", "Eats with a spoon"] },
-  { age: "30 mo", slug: "30-months", items: ["Uses hands to twist things, like turning doorknobs or unscrewing lids", "Takes some clothes off by himself, like loose pants or an open jacket", "Jumps off the ground with both feet", "Turns book pages, one at a time, when you read to her"] },
-  { age: "3 yr", slug: "3-years", items: ["Strings items together, like large beads or macaroni", "Puts on some clothes by himself, like loose pants or a jacket", "Uses a fork"] },
-  { age: "4 yr", slug: "4-years", items: ["Catches a large ball most of the time", "Serves herself food or pours water, with adult supervision", "Unbuttons some buttons", "Holds crayon or pencil between fingers and thumb (not a fist)"] },
-  { age: "5 yr", slug: "5-years", items: ["Buttons some buttons", "Hops on one foot"] },
+  {
+    age: "2 mo",
+    slug: "2-months",
+    items: [
+      "Holds head up when on tummy",
+      "Moves both arms and both legs",
+      "Opens hands briefly",
+    ],
+  },
+  {
+    age: "4 mo",
+    slug: "4-months",
+    items: [
+      "Holds head steady without support when you are holding him",
+      "Holds a toy when you put it in his hand",
+      "Uses his arm to swing at toys",
+      "Brings hands to mouth",
+      "Pushes up onto elbows/forearms when on tummy",
+    ],
+  },
+  {
+    age: "6 mo",
+    slug: "6-months",
+    items: [
+      "Rolls from tummy to back",
+      "Pushes up with straight arms when on tummy",
+      "Leans on hands to support herself when sitting",
+    ],
+  },
+  {
+    age: "9 mo",
+    slug: "9-months",
+    items: [
+      "Gets to a sitting position by herself",
+      "Moves things from one hand to her other hand",
+      "Uses fingers to “rake” food towards himself",
+      "Sits without support",
+    ],
+  },
+  {
+    age: "12 mo",
+    slug: "1-year",
+    items: [
+      "Pulls up to stand",
+      "Walks, holding on to furniture",
+      "Drinks from a cup without a lid, as you hold it",
+      "Picks things up between thumb and pointer finger, like small bits of food",
+    ],
+  },
+  {
+    age: "15 mo",
+    slug: "15-months",
+    items: [
+      "Takes a few steps on his own",
+      "Uses fingers to feed herself some food",
+    ],
+  },
+  {
+    age: "18 mo",
+    slug: "18-months",
+    items: [
+      "Walks without holding on to anyone or anything",
+      "Scribbles",
+      "Drinks from a cup without a lid and may spill sometimes",
+      "Feeds himself with his fingers",
+      "Tries to use a spoon",
+      "Climbs on and off a couch or chair without help",
+    ],
+  },
+  {
+    age: "2 yr",
+    slug: "2-years",
+    items: [
+      "Kicks a ball",
+      "Runs",
+      "Walks (not climbs) up a few stairs with or without help",
+      "Eats with a spoon",
+    ],
+  },
+  {
+    age: "30 mo",
+    slug: "30-months",
+    items: [
+      "Uses hands to twist things, like turning doorknobs or unscrewing lids",
+      "Takes some clothes off by himself, like loose pants or an open jacket",
+      "Jumps off the ground with both feet",
+      "Turns book pages, one at a time, when you read to her",
+    ],
+  },
+  {
+    age: "3 yr",
+    slug: "3-years",
+    items: [
+      "Strings items together, like large beads or macaroni",
+      "Puts on some clothes by himself, like loose pants or a jacket",
+      "Uses a fork",
+    ],
+  },
+  {
+    age: "4 yr",
+    slug: "4-years",
+    items: [
+      "Catches a large ball most of the time",
+      "Serves herself food or pours water, with adult supervision",
+      "Unbuttons some buttons",
+      "Holds crayon or pencil between fingers and thumb (not a fist)",
+    ],
+  },
+  {
+    age: "5 yr",
+    slug: "5-years",
+    items: ["Buttons some buttons", "Hops on one foot"],
+  },
 ];
 
 export function Milestones() {
@@ -34,7 +135,11 @@ export function Milestones() {
       title="CDC movement milestones"
       description="Movement/physical milestones from CDC “Learn the Signs. Act Early.” (2022 revision): skills 75% or more of children show by each age. A screening reference, not a standardized assessment. Use corrected age for preterm infants."
     >
-      <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Age">
+      <div
+        className="mb-4 flex flex-wrap gap-1.5"
+        role="tablist"
+        aria-label="Age"
+      >
         {CDC_MOVEMENT.map((m, i) => (
           <button
             key={m.slug}

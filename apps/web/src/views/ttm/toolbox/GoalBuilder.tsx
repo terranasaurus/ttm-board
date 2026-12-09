@@ -4,7 +4,13 @@ import type { GoalParts } from "./logic";
 import { Card, Field, inputClass } from "../ui";
 import { buildGoal } from "./logic";
 
-const EMPTY: GoalParts = { timeframe: "", skill: "", condition: "", criterion: "", purpose: "" };
+const EMPTY: GoalParts = {
+  timeframe: "",
+  skill: "",
+  condition: "",
+  criterion: "",
+  purpose: "",
+};
 
 const EXAMPLES: { label: string; parts: GoalParts }[] = [
   {
@@ -43,8 +49,9 @@ export function GoalBuilder() {
   const [parts, setParts] = useState<GoalParts>(EMPTY);
   const [copied, setCopied] = useState(false);
   const goal = useMemo(() => buildGoal(parts), [parts]);
-  const set = (k: keyof GoalParts) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setParts((p) => ({ ...p, [k]: e.target.value }));
+  const set =
+    (k: keyof GoalParts) => (e: React.ChangeEvent<HTMLInputElement>) =>
+      setParts((p) => ({ ...p, [k]: e.target.value }));
 
   const copy = async () => {
     try {
@@ -83,20 +90,52 @@ export function GoalBuilder() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Timeframe" hint="e.g. 12 weeks, 6 months">
-          <input className={inputClass} value={parts.timeframe} onChange={set("timeframe")} />
+          <input
+            className={inputClass}
+            value={parts.timeframe}
+            onChange={set("timeframe")}
+          />
         </Field>
-        <Field label="Skill (observable)" hint="e.g. walk 10 feet independently">
-          <input className={inputClass} value={parts.skill} onChange={set("skill")} />
+        <Field
+          label="Skill (observable)"
+          hint="e.g. walk 10 feet independently"
+        >
+          <input
+            className={inputClass}
+            value={parts.skill}
+            onChange={set("skill")}
+          />
         </Field>
-        <Field label="Condition / level of support" hint="e.g. on level surfaces, with min assist">
-          <input className={inputClass} value={parts.condition} onChange={set("condition")} />
+        <Field
+          label="Condition / level of support"
+          hint="e.g. on level surfaces, with min assist"
+        >
+          <input
+            className={inputClass}
+            value={parts.condition}
+            onChange={set("condition")}
+          />
         </Field>
-        <Field label="Criterion (measurable)" hint="e.g. in 3 of 4 trials, for 10 seconds">
-          <input className={inputClass} value={parts.criterion} onChange={set("criterion")} />
+        <Field
+          label="Criterion (measurable)"
+          hint="e.g. in 3 of 4 trials, for 10 seconds"
+        >
+          <input
+            className={inputClass}
+            value={parts.criterion}
+            onChange={set("criterion")}
+          />
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Functional purpose" hint="Ties the goal to participation, e.g. keep up with peers at the playground">
-            <input className={inputClass} value={parts.purpose} onChange={set("purpose")} />
+          <Field
+            label="Functional purpose"
+            hint="Ties the goal to participation, e.g. keep up with peers at the playground"
+          >
+            <input
+              className={inputClass}
+              value={parts.purpose}
+              onChange={set("purpose")}
+            />
           </Field>
         </div>
       </div>

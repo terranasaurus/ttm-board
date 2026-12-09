@@ -21,7 +21,10 @@ export function BillingUnits() {
   const result = useMemo(
     () =>
       allocateUnits(
-        TIMED_CODES.map((c) => ({ ...c, minutes: Number(minutes[c.code] ?? 0) || 0 })),
+        TIMED_CODES.map((c) => ({
+          ...c,
+          minutes: Number(minutes[c.code] ?? 0) || 0,
+        })),
       ),
     [minutes],
   );
@@ -36,9 +39,16 @@ export function BillingUnits() {
         {TIMED_CODES.map((c) => {
           const units = result.perCode.find((p) => p.code === c.code)?.units;
           return (
-            <div key={c.code} className="grid grid-cols-[4.5rem_1fr_6rem_3.5rem] items-center gap-3">
-              <span className="font-mono text-sm font-semibold text-light-1000 dark:text-dark-1000">{c.code}</span>
-              <span className="truncate text-sm text-light-950 dark:text-dark-950">{c.label}</span>
+            <div
+              key={c.code}
+              className="grid grid-cols-[4.5rem_1fr_6rem_3.5rem] items-center gap-3"
+            >
+              <span className="font-mono text-sm font-semibold text-light-1000 dark:text-dark-1000">
+                {c.code}
+              </span>
+              <span className="truncate text-sm text-light-950 dark:text-dark-950">
+                {c.label}
+              </span>
               <input
                 type="number"
                 min={0}
@@ -47,7 +57,9 @@ export function BillingUnits() {
                 aria-label={`${c.code} minutes`}
                 className={inputClass}
                 value={minutes[c.code] ?? ""}
-                onChange={(e) => setMinutes((m) => ({ ...m, [c.code]: e.target.value }))}
+                onChange={(e) =>
+                  setMinutes((m) => ({ ...m, [c.code]: e.target.value }))
+                }
               />
               <span className="text-right text-sm font-bold tabular-nums text-ttm-orange">
                 {units ? `${units} u` : ""}

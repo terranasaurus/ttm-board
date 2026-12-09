@@ -33,38 +33,77 @@ export function CorrectedAge() {
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Birth date">
-          <input type="date" className={inputClass} value={birth} onChange={(e) => setBirth(e.target.value)} />
+          <input
+            type="date"
+            className={inputClass}
+            value={birth}
+            onChange={(e) => setBirth(e.target.value)}
+          />
         </Field>
         <Field label="Assessment date">
-          <input type="date" className={inputClass} value={assessed} onChange={(e) => setAssessed(e.target.value)} />
+          <input
+            type="date"
+            className={inputClass}
+            value={assessed}
+            onChange={(e) => setAssessed(e.target.value)}
+          />
         </Field>
         <Field label="Gestational age (weeks)">
-          <input type="number" min={22} max={44} className={inputClass} value={gaWeeks} onChange={(e) => setGaWeeks(e.target.value)} />
+          <input
+            type="number"
+            min={22}
+            max={44}
+            className={inputClass}
+            value={gaWeeks}
+            onChange={(e) => setGaWeeks(e.target.value)}
+          />
         </Field>
         <Field label="+ days">
-          <input type="number" min={0} max={6} className={inputClass} value={gaDays} onChange={(e) => setGaDays(e.target.value)} />
+          <input
+            type="number"
+            min={0}
+            max={6}
+            className={inputClass}
+            value={gaDays}
+            onChange={(e) => setGaDays(e.target.value)}
+          />
         </Field>
       </div>
 
       {result?.error && (
-        <p className="mt-4 text-sm text-red-600 dark:text-red-400">{result.error}</p>
+        <p className="mt-4 text-sm text-red-600 dark:text-red-400">
+          {result.error}
+        </p>
       )}
       {result && !result.error && (
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <Stat label="Chronological age" value={formatAge(result.chronological)} />
+          <Stat
+            label="Chronological age"
+            value={formatAge(result.chronological)}
+          />
           <Stat
             label="Corrected age"
             tone={result.corrected && result.shouldCorrect ? "accent" : "muted"}
-            value={result.corrected ? formatAge(result.corrected) : "No correction (≥ 37 wk)"}
+            value={
+              result.corrected
+                ? formatAge(result.corrected)
+                : "No correction (≥ 37 wk)"
+            }
           />
           <Stat
             label="Born early"
             tone="muted"
-            value={result.daysEarly ? `${result.weeksEarly} wk ${result.daysEarly % 7} d` : "—"}
+            value={
+              result.daysEarly
+                ? `${result.weeksEarly} wk ${result.daysEarly % 7} d`
+                : "—"
+            }
           />
           {result.corrected && !result.shouldCorrect && (
             <p className="text-sm text-light-900 dark:text-dark-900 sm:col-span-3">
-              Past {CORRECT_UNTIL_MONTHS} months chronological age: most standardized tools stop correcting here. Check the specific tool's manual.
+              Past {CORRECT_UNTIL_MONTHS} months chronological age: most
+              standardized tools stop correcting here. Check the specific tool's
+              manual.
             </p>
           )}
         </div>

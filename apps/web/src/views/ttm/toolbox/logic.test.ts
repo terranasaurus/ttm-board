@@ -17,10 +17,16 @@ const d = (s: string) => {
 
 describe("diffMonthsDays", () => {
   it("counts whole months and leftover days", () => {
-    expect(diffMonthsDays(d("2026-01-15"), d("2026-04-20"))).toMatchObject({ months: 3, days: 5 });
+    expect(diffMonthsDays(d("2026-01-15"), d("2026-04-20"))).toMatchObject({
+      months: 3,
+      days: 5,
+    });
   });
   it("handles month-end birthdays", () => {
-    expect(diffMonthsDays(d("2026-01-31"), d("2026-02-28"))).toMatchObject({ months: 1, days: 0 });
+    expect(diffMonthsDays(d("2026-01-31"), d("2026-02-28"))).toMatchObject({
+      months: 1,
+      days: 0,
+    });
   });
 });
 
@@ -42,13 +48,24 @@ describe("correctedAge", () => {
     expect(r.shouldCorrect).toBe(false);
   });
   it("flags an assessment date before birth", () => {
-    expect(correctedAge(d("2026-05-01"), d("2026-04-01"), 30).error).toBeTruthy();
+    expect(
+      correctedAge(d("2026-05-01"), d("2026-04-01"), 30).error,
+    ).toBeTruthy();
   });
 });
 
 describe("8-minute rule", () => {
   it.each([
-    [7, 0], [8, 1], [22, 1], [23, 2], [37, 2], [38, 3], [52, 3], [53, 4], [67, 4], [68, 5],
+    [7, 0],
+    [8, 1],
+    [22, 1],
+    [23, 2],
+    [37, 2],
+    [38, 3],
+    [52, 3],
+    [53, 4],
+    [67, 4],
+    [68, 5],
   ])("%i minutes -> %i units", (min, units) => {
     expect(unitsForMinutes(min)).toBe(units);
   });

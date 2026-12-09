@@ -4,13 +4,15 @@ import { Card } from "../ui";
 // text). Always confirm against current CPT and payer policy.
 const ROWS = [
   {
-    aspect: "History: personal factors / comorbidities affecting the plan of care",
+    aspect:
+      "History: personal factors / comorbidities affecting the plan of care",
     low: "None",
     moderate: "1–2",
     high: "3 or more",
   },
   {
-    aspect: "Examination: elements addressed (body structures & functions, activity limitations, participation restrictions)",
+    aspect:
+      "Examination: elements addressed (body structures & functions, activity limitations, participation restrictions)",
     low: "1–2",
     moderate: "3 or more",
     high: "4 or more",
@@ -22,7 +24,8 @@ const ROWS = [
     high: "Unstable, unpredictable",
   },
   {
-    aspect: "Clinical decision-making (standardized tools / measurable functional assessment)",
+    aspect:
+      "Clinical decision-making (standardized tools / measurable functional assessment)",
     low: "Low complexity",
     moderate: "Moderate complexity",
     high: "High complexity",
@@ -48,18 +51,31 @@ export function EvalComplexity() {
           </thead>
           <tbody>
             {ROWS.map((r) => (
-              <tr key={r.aspect} className="border-b border-light-300 align-top dark:border-dark-300">
-                <td className="py-2 pr-3 text-light-950 dark:text-dark-950">{r.aspect}</td>
-                <td className="py-2 pr-3 font-medium text-light-1000 dark:text-dark-1000">{r.low}</td>
-                <td className="py-2 pr-3 font-medium text-light-1000 dark:text-dark-1000">{r.moderate}</td>
-                <td className="py-2 font-medium text-light-1000 dark:text-dark-1000">{r.high}</td>
+              <tr
+                key={r.aspect}
+                className="border-b border-light-300 align-top dark:border-dark-300"
+              >
+                <td className="py-2 pr-3 text-light-950 dark:text-dark-950">
+                  {r.aspect}
+                </td>
+                <td className="py-2 pr-3 font-medium text-light-1000 dark:text-dark-1000">
+                  {r.low}
+                </td>
+                <td className="py-2 pr-3 font-medium text-light-1000 dark:text-dark-1000">
+                  {r.moderate}
+                </td>
+                <td className="py-2 font-medium text-light-1000 dark:text-dark-1000">
+                  {r.high}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="mt-3 text-sm text-light-900 dark:text-dark-900">
-        <span className="font-mono font-semibold">97164</span>: re-evaluation. Use it when there's a new clinical finding, a significant change, or no response to the plan of care, and update the plan.
+        <span className="font-mono font-semibold">97164</span>: re-evaluation.
+        Use it when there's a new clinical finding, a significant change, or no
+        response to the plan of care, and update the plan.
       </p>
     </Card>
   );

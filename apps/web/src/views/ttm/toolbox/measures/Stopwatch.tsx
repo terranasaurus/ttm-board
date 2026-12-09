@@ -7,7 +7,8 @@ const fmt = (ms: number) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 };
 
-const btn = "rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-40";
+const btn =
+  "rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-40";
 
 /**
  * Stopwatch for timed tests. Each "Stop" records a trial; onTrials receives
@@ -84,33 +85,17 @@ export function Stopwatch({
   return (
     <div className="rounded-md border border-light-500 p-3 dark:border-dark-400">
       <div className="flex flex-wrap items-center gap-3">
-        <div
-          className="min-w-[5.5rem] text-3xl font-extrabold tabular-nums text-light-1000 dark:text-dark-1000"
-          aria-live="off"
-        >
+        <div className="min-w-[5.5rem] text-3xl font-extrabold tabular-nums text-light-1000 dark:text-dark-1000" aria-live="off">
           {fmt(shown)}
-          {!countdownMs && (
-            <span className="ml-1 text-sm font-semibold text-light-900 dark:text-dark-900">
-              s
-            </span>
-          )}
+          {!countdownMs && <span className="ml-1 text-sm font-semibold text-light-900 dark:text-dark-900">s</span>}
         </div>
         <div className="flex flex-wrap gap-2">
           {running ? (
-            <button
-              type="button"
-              onClick={stop}
-              className={`${btn} bg-ttm-orange text-white hover:bg-ttm-orange-hover`}
-            >
+            <button type="button" onClick={stop} className={`${btn} bg-ttm-orange text-white hover:bg-ttm-orange-hover`}>
               Stop
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={go}
-              disabled={done}
-              className={`${btn} bg-ttm-green text-white hover:opacity-90`}
-            >
+            <button type="button" onClick={go} disabled={done} className={`${btn} bg-ttm-green text-white hover:opacity-90`}>
               {countdownMs && elapsed > 0 ? "Resume" : "Start"}
             </button>
           )}
@@ -124,11 +109,7 @@ export function Stopwatch({
               Lap ({laps})
             </button>
           )}
-          <button
-            type="button"
-            onClick={reset}
-            className={`${btn} text-light-900 hover:bg-light-200 dark:text-dark-900 dark:hover:bg-dark-200`}
-          >
+          <button type="button" onClick={reset} className={`${btn} text-light-900 hover:bg-light-200 dark:text-dark-900 dark:hover:bg-dark-200`}>
             Reset
           </button>
         </div>
@@ -138,11 +119,7 @@ export function Stopwatch({
           Trials: {trials.map((t) => `${t.toFixed(1)} s`).join(" · ")}
         </p>
       )}
-      {done && (
-        <p className="mt-2 text-sm font-semibold text-ttm-orange">
-          Time. Mark where the child stopped.
-        </p>
-      )}
+      {done && <p className="mt-2 text-sm font-semibold text-ttm-orange">Time. Mark where the child stopped.</p>}
     </div>
   );
 }

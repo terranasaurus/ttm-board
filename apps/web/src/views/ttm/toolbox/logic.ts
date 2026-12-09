@@ -73,20 +73,10 @@ export function correctedAge(
     daysEarly,
   };
   if (assessed.getTime() < birth.getTime()) {
-    return {
-      ...base,
-      corrected: null,
-      shouldCorrect: false,
-      error: "Assessment date is before the birth date.",
-    };
+    return { ...base, corrected: null, shouldCorrect: false, error: "Assessment date is before the birth date." };
   }
   if (gaWeeks < 22 || gaWeeks > 44 || gaDays < 0 || gaDays > 6) {
-    return {
-      ...base,
-      corrected: null,
-      shouldCorrect: false,
-      error: "Gestational age should be 22–44 weeks and 0–6 days.",
-    };
+    return { ...base, corrected: null, shouldCorrect: false, error: "Gestational age should be 22–44 weeks and 0–6 days." };
   }
   const isPreterm = gaTotalDays < 37 * 7;
   if (!isPreterm) {
@@ -96,14 +86,7 @@ export function correctedAge(
   const corrected =
     dueDate.getTime() <= assessed.getTime()
       ? diffMonthsDays(dueDate, assessed)
-      : {
-          totalDays: -Math.round(
-            (dueDate.getTime() - assessed.getTime()) / DAY_MS,
-          ),
-          months: 0,
-          days: 0,
-          weeks: 0,
-        };
+      : { totalDays: -Math.round((dueDate.getTime() - assessed.getTime()) / DAY_MS), months: 0, days: 0, weeks: 0 };
   return {
     ...base,
     corrected,
@@ -183,10 +166,7 @@ export function buildGoal(p: GoalParts): string {
   ].filter(Boolean);
   let sentence = parts.join(" ");
   if (p.purpose.trim()) sentence += ` in order to ${p.purpose.trim()}`;
-  return sentence
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[.\s]*$/, ".");
+  return sentence.replace(/\s+/g, " ").trim().replace(/[.\s]*$/, ".");
 }
 
 export function formatAge(a: AgeParts): string {

@@ -36,11 +36,7 @@ describe("beightonScore", () => {
     ).toBe(6);
   });
   it("uses the 2017 age thresholds", () => {
-    expect(BEIGHTON_CUTOFF).toEqual({
-      prepubertal: 6,
-      "pubertal-50": 5,
-      "over-50": 4,
-    });
+    expect(BEIGHTON_CUTOFF).toEqual({ prepubertal: 6, "pubertal-50": 5, "over-50": 4 });
   });
 });
 
@@ -65,21 +61,11 @@ describe("cephalicIndex", () => {
 
 describe("gasTScore", () => {
   it("is 50 when every goal is met as expected", () => {
-    expect(
-      gasTScore([
-        { score: 0, weight: 1 },
-        { score: 0, weight: 1 },
-      ]),
-    ).toBe(50);
+    expect(gasTScore([{ score: 0, weight: 1 }, { score: 0, weight: 1 }])).toBe(50);
   });
   it("matches a hand-worked two-goal example (ρ = 0.3)", () => {
     // 50 + 10·2 / √(0.7·2 + 0.3·4) = 50 + 20/√2.6 = 62.40
-    expect(
-      gasTScore([
-        { score: 1, weight: 1 },
-        { score: 1, weight: 1 },
-      ]),
-    ).toBe(62.4);
+    expect(gasTScore([{ score: 1, weight: 1 }, { score: 1, weight: 1 }])).toBe(62.4);
   });
   it("is 40 for a single goal at −1", () => {
     expect(gasTScore([{ score: -1, weight: 1 }])).toBe(40);
@@ -123,8 +109,7 @@ describe("cephalic index bands", () => {
 });
 
 describe("cmtGrade (2018 CPG)", () => {
-  const g = (ageMonths: number, rotationDiff: number, scmMass = false) =>
-    cmtGrade({ ageMonths, rotationDiff, scmMass });
+  const g = (ageMonths: number, rotationDiff: number, scmMass = false) => cmtGrade({ ageMonths, rotationDiff, scmMass });
   it("grades early infants (0–6 mo)", () => {
     expect(g(2, 0)).toBe(1);
     expect(g(2, 14)).toBe(1);
@@ -187,18 +172,9 @@ describe("norms", () => {
 
 describe("readHine", () => {
   it("applies Romeo 2013 cut-offs at the nearest age point", () => {
-    expect(readHine(56, 3)).toMatchObject({
-      agePoint: 3,
-      atOrBelowRomeo: true,
-    });
-    expect(readHine(60, 6.4)).toMatchObject({
-      agePoint: 6,
-      atOrBelowRomeo: false,
-    });
-    expect(readHine(65, 12)).toMatchObject({
-      agePoint: 12,
-      atOrBelowRomeo: true,
-    });
+    expect(readHine(56, 3)).toMatchObject({ agePoint: 3, atOrBelowRomeo: true });
+    expect(readHine(60, 6.4)).toMatchObject({ agePoint: 6, atOrBelowRomeo: false });
+    expect(readHine(65, 12)).toMatchObject({ agePoint: 12, atOrBelowRomeo: true });
   });
   it("adds Novak 2017 statements", () => {
     expect(readHine(55, 3)?.novak[0]).toMatch(/96%/);

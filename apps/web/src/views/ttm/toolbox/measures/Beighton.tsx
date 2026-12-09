@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import type { BeightonGroup, BeightonInput } from "./score";
 import { Field, inputClass, Stat } from "../../ui";
+import type { BeightonGroup, BeightonInput } from "./score";
 import { BEIGHTON_CUTOFF, beightonScore } from "./score";
 import { Callout, SourceNote, Toggle } from "./shared";
 
@@ -17,9 +17,7 @@ const ITEMS: { key: keyof BeightonInput; label: string }[] = [
   { key: "palmsToFloor", label: "Palms flat on floor, knees straight" },
 ];
 
-const EMPTY = Object.fromEntries(
-  ITEMS.map((i) => [i.key, false]),
-) as unknown as BeightonInput;
+const EMPTY = Object.fromEntries(ITEMS.map((i) => [i.key, false])) as unknown as BeightonInput;
 
 const GROUPS: { value: BeightonGroup; label: string }[] = [
   { value: "prepubertal", label: "Pre-pubertal child" },
@@ -37,21 +35,12 @@ export function Beighton() {
     <div>
       <div className="grid gap-2 sm:grid-cols-2">
         {ITEMS.map((i) => (
-          <Toggle
-            key={i.key}
-            label={i.label}
-            checked={v[i.key]}
-            onChange={(c) => setV({ ...v, [i.key]: c })}
-          />
+          <Toggle key={i.key} label={i.label} checked={v[i.key]} onChange={(c) => setV({ ...v, [i.key]: c })} />
         ))}
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
         <Field label="Age group">
-          <select
-            className={inputClass}
-            value={group}
-            onChange={(e) => setGroup(e.target.value as BeightonGroup)}
-          >
+          <select className={inputClass} value={group} onChange={(e) => setGroup(e.target.value as BeightonGroup)}>
             {GROUPS.map((g) => (
               <option key={g.value} value={g.value}>
                 {g.label}
@@ -59,11 +48,7 @@ export function Beighton() {
             ))}
           </select>
         </Field>
-        <Stat
-          label="Beighton score"
-          value={`${score} / 9`}
-          tone={score >= cutoff ? "accent" : "default"}
-        />
+        <Stat label="Beighton score" value={`${score} / 9`} tone={score >= cutoff ? "accent" : "default"} />
         <Stat label="Threshold" tone="muted" value={`≥ ${cutoff}`} />
       </div>
       <Callout tone={score >= cutoff ? "flag" : "info"}>
@@ -72,9 +57,7 @@ export function Beighton() {
           : `Below the ${cutoff}/9 threshold for generalized joint hypermobility in this age group.`}
       </Callout>
       <SourceNote>
-        Beighton P et al., Ann Rheum Dis 1973. Age thresholds from the 2017
-        International Classification of the Ehlers–Danlos Syndromes (Malfait F
-        et al., Am J Med Genet C 2017;175C:8–26). Free to use.
+        Beighton P et al., Ann Rheum Dis 1973. Age thresholds from the 2017 International Classification of the Ehlers–Danlos Syndromes (Malfait F et al., Am J Med Genet C 2017;175C:8–26). Free to use.
       </SourceNote>
     </div>
   );

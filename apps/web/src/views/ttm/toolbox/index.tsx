@@ -27,9 +27,7 @@ export default function ToolboxView() {
         subtitle="Calculators, free outcome measures and references for pediatric PT sessions."
       >
         <PrivacyNote>
-          <strong>Nothing here is saved or sent.</strong> Every tool runs in
-          your browser and forgets when you leave the page. Don't type names or
-          other identifiers; patient details stay in the EMR and Drive.
+          <strong>Nothing here is saved or sent.</strong> Every tool runs in your browser and forgets when you leave the page. Don't type names or other identifiers; patient details stay in the EMR and Drive.
         </PrivacyNote>
         <nav className="sticky top-0 z-10 mb-6 flex gap-1 overflow-x-auto bg-light-100/90 py-2 backdrop-blur dark:bg-dark-50/90">
           {SECTIONS.map((s) => (

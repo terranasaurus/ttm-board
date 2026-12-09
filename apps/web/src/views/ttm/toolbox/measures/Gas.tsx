@@ -31,23 +31,14 @@ export function Gas() {
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   const scored = rows.filter((r) => r.score !== null);
-  const t =
-    scored.length === rows.length
-      ? gasTScore(
-          rows.map((r) => ({
-            score: r.score ?? 0,
-            weight: Number(r.weight) || 0,
-          })),
-        )
-      : null;
+  const t = scored.length === rows.length ? gasTScore(rows.map((r) => ({ score: r.score ?? 0, weight: Number(r.weight) || 0 }))) : null;
 
   return (
     <div>
       <p className="mb-3 text-sm text-light-900 dark:text-dark-900">
-        Score each goal at review: <strong>−2</strong> much less than expected,{" "}
-        <strong>−1</strong> somewhat less, <strong>0</strong> expected outcome,{" "}
-        <strong>+1</strong> somewhat more, <strong>+2</strong> much more. Many
-        EI teams set the baseline at −1 (or −2 if no change is possible).
+        Score each goal at review: <strong>−2</strong> much less than expected, <strong>−1</strong> somewhat less,{" "}
+        <strong>0</strong> expected outcome, <strong>+1</strong> somewhat more, <strong>+2</strong> much more. Many EI teams set the
+        baseline at −1 (or −2 if no change is possible).
       </p>
       <div className="divide-y divide-light-300 dark:divide-dark-300">
         {rows.map((r, idx) => (
@@ -70,12 +61,7 @@ export function Gas() {
                 onChange={(e) => update(r.id, { weight: e.target.value })}
               />
             </label>
-            <ScorePicker
-              label=""
-              value={r.score}
-              options={LEVELS}
-              onChange={(s) => update(r.id, { score: s })}
-            />
+            <ScorePicker label="" value={r.score} options={LEVELS} onChange={(s) => update(r.id, { score: s })} />
             <button
               type="button"
               aria-label="Remove goal"
@@ -91,32 +77,14 @@ export function Gas() {
       <button
         type="button"
         disabled={rows.length >= 8}
-        onClick={() =>
-          setRows((rs) => [
-            ...rs,
-            {
-              id: nextId++,
-              label: `Goal ${rs.length + 1}`,
-              score: null,
-              weight: "1",
-            },
-          ])
-        }
+        onClick={() => setRows((rs) => [...rs, { id: nextId++, label: `Goal ${rs.length + 1}`, score: null, weight: "1" }])}
         className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-ttm-green hover:text-ttm-orange disabled:opacity-40 dark:text-dark-1000"
       >
         <HiOutlinePlusSmall className="h-4 w-4" /> Add goal
       </button>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Stat
-          label="GAS T-score"
-          tone={t === null ? "muted" : "accent"}
-          value={t ?? `Score all ${rows.length} goals`}
-        />
-        <Stat
-          label="Goals scored"
-          tone="muted"
-          value={`${scored.length} / ${rows.length}`}
-        />
+        <Stat label="GAS T-score" tone={t === null ? "muted" : "accent"} value={t ?? `Score all ${rows.length} goals`} />
+        <Stat label="Goals scored" tone="muted" value={`${scored.length} / ${rows.length}`} />
       </div>
       {t !== null && (
         <Callout>
@@ -127,8 +95,7 @@ export function Gas() {
         </Callout>
       )}
       <SourceNote>
-        Kiresuk TJ & Sherman RE, Community Ment Health J 1968. T = 50 + 10·Σwᵢxᵢ
-        / √((1 − ρ)Σwᵢ² + ρ(Σwᵢ)²), with ρ = 0.3. Free to use.
+        Kiresuk TJ & Sherman RE, Community Ment Health J 1968. T = 50 + 10·Σwᵢxᵢ / √((1 − ρ)Σwᵢ² + ρ(Σwᵢ)²), with ρ = 0.3. Free to use.
       </SourceNote>
     </div>
   );

@@ -69,9 +69,7 @@ export function choaLevel(cvaiValue: number): 1 | 2 | 3 | 4 | 5 {
 }
 
 /** Brachycephaly bands from Graham et al., J Clin Med 2020;9:1027 (authors' synthesis). */
-export function brachyBand(
-  ci: number,
-): "normal" | "mild" | "moderate" | "severe" {
+export function brachyBand(ci: number): "normal" | "mild" | "moderate" | "severe" {
   if (ci < 90) return "normal";
   if (ci <= 93) return "mild";
   if (ci <= 97) return "moderate";
@@ -126,11 +124,7 @@ export const CMT_GRADE_LABEL: Record<number, string> = {
  * Kaplan, Coulter & Sargent, Pediatr Phys Ther 2018;30:240-90 (Action
  * Statement 9). Rotation differences of exactly 15° count as moderate.
  */
-export function cmtGrade({
-  ageMonths,
-  rotationDiff,
-  scmMass,
-}: CmtInput): number | null {
+export function cmtGrade({ ageMonths, rotationDiff, scmMass }: CmtInput): number | null {
   if (!(ageMonths >= 0) || !(rotationDiff >= 0)) return null;
   const d = rotationDiff;
   if (ageMonths > 12) return 8;
@@ -165,12 +159,7 @@ export function zScore(value: number, n: Norm): number {
  * Six-minute walk distance (m), typically developing children, mean (SD)
  * by age band. Geiger et al., J Pediatr 2007;150:395-9, via SRALab.
  */
-const SIXMWT: {
-  min: number;
-  max: number;
-  boys: [number, number];
-  girls: [number, number];
-}[] = [
+const SIXMWT: { min: number; max: number; boys: [number, number]; girls: [number, number] }[] = [
   { min: 3, max: 5, boys: [536.5, 95.6], girls: [501.9, 90.2] },
   { min: 6, max: 8, boys: [577.8, 56.1], girls: [573.2, 69.2] },
   { min: 9, max: 11, boys: [672.8, 61.6], girls: [661.9, 56.7] },
@@ -178,19 +167,12 @@ const SIXMWT: {
   { min: 16, max: 18, boys: [725.8, 61.2], girls: [664.3, 49.5] },
 ];
 
-export function sixMwtNorm(
-  sex: "male" | "female",
-  ageYears: number,
-): Norm | null {
+export function sixMwtNorm(sex: "male" | "female", ageYears: number): Norm | null {
   const y = Math.floor(ageYears);
   const band = SIXMWT.find((b) => y >= b.min && y <= b.max);
   if (!band) return null;
   const [mean, sd] = sex === "male" ? band.boys : band.girls;
-  return {
-    mean,
-    sd,
-    label: `${sex === "male" ? "Boys" : "Girls"} ${band.min}–${band.max} y`,
-  };
+  return { mean, sd, label: `${sex === "male" ? "Boys" : "Girls"} ${band.min}–${band.max} y` };
 }
 
 /**
@@ -209,18 +191,8 @@ export function tugNorm(ageYears: number): Norm | null {
  * Physiotherapy 2021;112:31-40. Units (years, kg, metres) inferred from the
  * abstract; confirm against the full text.
  */
-export function tudsPredicted(
-  sex: "male" | "female",
-  ageYears: number,
-  weightKg: number,
-  heightM: number,
-): number | null {
-  if (
-    !(ageYears >= 6 && ageYears < 15) ||
-    !(weightKg > 0) ||
-    !(heightM > 0.8 && heightM < 2.2)
-  )
-    return null;
+export function tudsPredicted(sex: "male" | "female", ageYears: number, weightKg: number, heightM: number): number | null {
+  if (!(ageYears >= 6 && ageYears < 15) || !(weightKg > 0) || !(heightM > 0.8 && heightM < 2.2)) return null;
   const v =
     sex === "male"
       ? 9.967 - 0.182 * ageYears + 0.025 * weightKg - 2.546 * heightM
@@ -253,13 +225,7 @@ export const PBS_ITEMS = [
  * Franjoine et al., Pediatr Phys Ther 2010;22:350-9, via SRALab. Bands are
  * by age in months (upper bound inclusive); cut = lower 95% CI of the mean.
  */
-const PBS_NORMS: {
-  maxMonths: number;
-  label: string;
-  mean: number;
-  sd: number;
-  cut: number;
-}[] = [
+const PBS_NORMS: { maxMonths: number; label: string; mean: number; sd: number; cut: number }[] = [
   { maxMonths: 29, label: "2y0m–2y5m", mean: 26.2, sd: 6.38, cut: 23.3 },
   { maxMonths: 35, label: "2y6m–2y11m", mean: 34.3, sd: 7.72, cut: 32.7 },
   { maxMonths: 41, label: "3y0m–3y5m", mean: 46.0, sd: 6.55, cut: 45.4 },
@@ -284,12 +250,7 @@ export function pbsNorm(ageMonths: number) {
 /* ------------------------------------------------------------------ */
 
 /** Romeo et al., Eur J Paediatr Neurol 2013: CP likely at or below these scores. */
-export const HINE_ROMEO_CUTOFF: Record<3 | 6 | 9 | 12, number> = {
-  3: 56,
-  6: 59,
-  9: 62,
-  12: 65,
-};
+export const HINE_ROMEO_CUTOFF: Record<3 | 6 | 9 | 12, number> = { 3: 56, 6: 59, 9: 62, 12: 65 };
 
 export interface HineReading {
   /** Closest Romeo 2013 age point used, or null outside 3–12 months. */
@@ -299,37 +260,21 @@ export interface HineReading {
   novak: string[];
 }
 
-export function readHine(
-  score: number,
-  correctedMonths: number,
-): HineReading | null {
+export function readHine(score: number, correctedMonths: number): HineReading | null {
   if (!(score >= 0 && score <= 78) || !(correctedMonths >= 2)) return null;
   const points = [3, 6, 9, 12] as const;
   const agePoint =
     correctedMonths >= 2 && correctedMonths <= 13.5
-      ? points.reduce(
-          (best, p) =>
-            Math.abs(p - correctedMonths) < Math.abs(best - correctedMonths)
-              ? p
-              : best,
-          points[0],
-        )
+      ? points.reduce((best, p) => (Math.abs(p - correctedMonths) < Math.abs(best - correctedMonths) ? p : best), points[0])
       : null;
   const novak: string[] = [];
   if (correctedMonths < 6) {
-    if (score < 57)
-      novak.push("Below 57 at 3 months: 96% predictive of cerebral palsy.");
+    if (score < 57) novak.push("Below 57 at 3 months: 96% predictive of cerebral palsy.");
   } else if (correctedMonths <= 13.5) {
-    if (score < 73)
-      novak.push("Below 73 at 6–12 months: high risk of cerebral palsy.");
-    if (score < 40)
-      novak.push(
-        "Below 40: almost always indicates cerebral palsy or an abnormal outcome.",
-      );
-    if (score >= 50 && score < 73)
-      novak.push("50–73 in a child with CP: more likely unilateral.");
-    if (score < 50)
-      novak.push("Below 50 in a child with CP: more likely bilateral.");
+    if (score < 73) novak.push("Below 73 at 6–12 months: high risk of cerebral palsy.");
+    if (score < 40) novak.push("Below 40: almost always indicates cerebral palsy or an abnormal outcome.");
+    if (score >= 50 && score < 73) novak.push("50–73 in a child with CP: more likely unilateral.");
+    if (score < 50) novak.push("Below 50 in a child with CP: more likely bilateral.");
   }
   return {
     agePoint,
@@ -360,10 +305,7 @@ export function gasTScore(goals: GasGoal[], rho = 0.3): number | null {
   const sumWX = valid.reduce((s, g) => s + g.weight * g.score, 0);
   const sumW2 = valid.reduce((s, g) => s + g.weight ** 2, 0);
   const sumW = valid.reduce((s, g) => s + g.weight, 0);
-  return round(
-    50 + (10 * sumWX) / Math.sqrt((1 - rho) * sumW2 + rho * sumW ** 2),
-    1,
-  );
+  return round(50 + (10 * sumWX) / Math.sqrt((1 - rho) * sumW2 + rho * sumW ** 2), 1);
 }
 
 /* ------------------------------------------------------------------ */

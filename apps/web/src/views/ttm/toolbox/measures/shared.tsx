@@ -52,16 +52,8 @@ export function ScorePicker({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-      {label && (
-        <span className="min-w-0 flex-1 text-sm text-light-1000 dark:text-dark-1000">
-          {label}
-        </span>
-      )}
-      <div
-        className="inline-flex shrink-0 rounded-md border border-light-600 p-0.5 dark:border-dark-600"
-        role="radiogroup"
-        aria-label={label || "Score"}
-      >
+      {label && <span className="min-w-0 flex-1 text-sm text-light-1000 dark:text-dark-1000">{label}</span>}
+      <div className="inline-flex shrink-0 rounded-md border border-light-600 p-0.5 dark:border-dark-600" role="radiogroup" aria-label={label || "Score"}>
         {options.map((o) => (
           <button
             key={o.value}
@@ -84,13 +76,7 @@ export function ScorePicker({
   );
 }
 
-export function Callout({
-  tone = "info",
-  children,
-}: {
-  tone?: "info" | "flag";
-  children: React.ReactNode;
-}) {
+export function Callout({ tone = "info", children }: { tone?: "info" | "flag"; children: React.ReactNode }) {
   return (
     <div
       className={twMerge(
@@ -105,5 +91,4 @@ export function Callout({
   );
 }
 
-export const extLink =
-  "font-semibold text-ttm-green underline hover:text-ttm-orange dark:text-dark-1000";
+export const extLink = "font-semibold text-ttm-green underline hover:text-ttm-orange dark:text-dark-1000";

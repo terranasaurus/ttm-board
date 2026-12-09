@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import {
   HiOutlineBookOpen,
+  HiOutlineClipboardDocumentCheck,
   HiOutlineDocumentText,
   HiOutlineSquares2X2,
   HiOutlineWrenchScrewdriver,
@@ -9,12 +10,14 @@ import {
 import { twMerge } from "tailwind-merge";
 
 import { useIsMobile } from "~/hooks/useMediaQuery";
+import { useWorkspace } from "~/providers/workspace";
 
 const ITEMS = [
   { name: "My work", href: "/my-work", Icon: HiOutlineSquares2X2 },
   { name: "Docs", href: "/docs", Icon: HiOutlineDocumentText },
   { name: "Clinician Toolbox", href: "/toolbox", Icon: HiOutlineWrenchScrewdriver },
   { name: "Resources", href: "/resources", Icon: HiOutlineBookOpen },
+  { name: "Card review", href: "/review", Icon: HiOutlineClipboardDocumentCheck, adminOnly: true },
 ];
 
 /** TTM-specific sidebar section, rendered under Kan's own navigation. */
@@ -27,6 +30,8 @@ export default function TtmNav({
 }) {
   const { pathname } = useRouter();
   const isMobile = useIsMobile();
+  const { workspace } = useWorkspace();
+  const items = ITEMS.filter((i) => !("adminOnly" in i) || workspace.role === "admin");
 
   return (
     <div className="mt-4">
@@ -36,7 +41,7 @@ export default function TtmNav({
         </div>
       )}
       <ul role="list" className="space-y-1">
-        {ITEMS.map(({ name, href, Icon }) => {
+        {items.map(({ name, href, Icon }) => {
           const current = pathname.startsWith(href);
           return (
             <li key={href}>

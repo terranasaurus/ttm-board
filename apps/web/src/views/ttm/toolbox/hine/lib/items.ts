@@ -424,7 +424,11 @@ export const MOTOR_MILESTONES: { id: string; label: string; norms: string }[] =
       label: "Ability to kick in supine",
       norms: "touches toes 5–6m",
     },
-    { id: "ms_rolling", label: "Rolling", norms: "supine↔prone ~6m" },
+    {
+      id: "ms_rolling",
+      label: "Rolling",
+      norms: "supine to prone and back ~6m",
+    },
     { id: "ms_crawling", label: "Crawling", norms: "hands & knees 10m" },
     { id: "ms_standing", label: "Standing", norms: "unaided 12m" },
     { id: "ms_walking", label: "Walking", norms: "independently by 15m" },

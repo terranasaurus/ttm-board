@@ -642,7 +642,7 @@ export const AIMS_ITEMS: AimsItem[] = [
     descriptors: [
       "Weight on feet",
       "Squat position",
-      "Moves from standing → squat → standing with controlled flexion and extension of hips and knees (need not maintain squat)",
+      "Moves from standing to squat to standing with controlled flexion and extension of hips and knees (need not maintain squat)",
     ],
   },
   {

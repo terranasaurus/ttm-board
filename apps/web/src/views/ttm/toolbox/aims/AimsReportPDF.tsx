@@ -259,10 +259,10 @@ export function AimsReportPDF({
           </View>
           {result.percentile.cutoffFlag && (
             <Text style={[styles.danger, { marginTop: 6, fontSize: 9 }]}>
-              ⚑ Below clinical cutoff
+              Below clinical cutoff
               {result.percentile.cutoffFlag === "below_cutoff_<=4mo"
-                ? " (<10th percentile at ≤4 months corrected age)"
-                : " (<5th percentile at ≥8 months corrected age)"}
+                ? " (<10th percentile at 4 months corrected age or younger)"
+                : " (<5th percentile at 8 months corrected age or older)"}
             </Text>
           )}
         </View>

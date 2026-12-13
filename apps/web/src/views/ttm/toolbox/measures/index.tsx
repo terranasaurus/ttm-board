@@ -7,6 +7,7 @@ import { Ashworth } from "./Ashworth";
 import { Beighton } from "./Beighton";
 import { Gas } from "./Gas";
 import { HeadShape } from "./HeadShape";
+import { Help } from "./Help";
 import { Hine } from "./Hine";
 import { FunctionalMobility, PediatricBalance } from "./Scales";
 import { SixMinuteWalk, Tuds, Tug } from "./TimedTests";
@@ -24,6 +25,7 @@ interface Measure {
 
 export const MEASURES: Measure[] = [
   { key: "aims", name: "Alberta Infant Motor Scale", short: "AIMS", group: "Infant motor", ages: "0–18 months", what: "58-item observational motor assessment with percentile and PDF report", Component: Aims },
+  { key: "help", name: "Hawaii Early Learning Profile (HELP) 0-3", short: "HELP", group: "Development", ages: "0–36 months", what: "Curriculum-based assessment, 62 strands, with the HELP 0-3 Profile and PDF", Component: Help },
   { key: "cmt", name: "Torticollis severity grade", short: "CMT grade", group: "Head & neck", ages: "0–24 months", what: "APTA CPG severity grade from age, rotation difference and SCM mass", Component: Torticollis },
   { key: "head-shape", name: "Head shape (CVAI & cephalic index)", short: "Head shape", group: "Head & neck", ages: "Infants", what: "Plagiocephaly level and brachycephaly from caliper measurements", Component: HeadShape },
   { key: "pbs", name: "Pediatric Balance Scale", short: "PBS", group: "Balance & mobility", ages: "2–13 years", what: "14-item functional balance scale with age cut scores", Component: PediatricBalance },
@@ -37,7 +39,7 @@ export const MEASURES: Measure[] = [
   { key: "hine", name: "Hammersmith Infant Neurological Examination", short: "HINE", group: "Neuro screen", ages: "2–24 months corrected", what: "Full 26-item exam with asymmetries, cut-offs and PDF report", Component: Hine },
 ];
 
-const GROUP_ORDER = ["Infant motor", "Head & neck", "Balance & mobility", "Joints & tone", "Goals & function", "Neuro screen"];
+const GROUP_ORDER = ["Infant motor", "Development", "Head & neck", "Balance & mobility", "Joints & tone", "Goals & function", "Neuro screen"];
 
 export function OutcomeMeasures() {
   const [key, setKey] = useState<string>("aims");

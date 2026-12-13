@@ -57,8 +57,8 @@ export function interpretHine(
   else optimalThreshold = 73;
 
   const optimality =
-    `At ~${correctedMonths.toFixed(0)} months corrected age, scores around ≥${optimalThreshold} are considered optimal ` +
-    `(≈65 at 3 mo, rising to >72 at 12 mo and >73 at 18 mo).`;
+    `At ~${correctedMonths.toFixed(0)} months corrected age, scores around ${optimalThreshold} or higher are considered optimal ` +
+    `(about 65 at 3 mo, rising to >72 at 12 mo and >73 at 18 mo).`;
 
   // Outcome-prediction notes by age band.
   if (score < 40) {

@@ -143,7 +143,7 @@ export function HineReader() {
     <div>
       <p className="mb-3 text-sm text-light-900 dark:text-dark-900">
         Enter a HINE global score you've already scored on the official proforma (26 items, 0–78) to see what the published cut-offs say.
-        The exam itself must be learned and scored with the official materials.
+        For the full item-by-item exam, use HINE scoring above.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="HINE global score (0–78)">
@@ -184,7 +184,7 @@ export function HineReader() {
       )}
       <SourceNote>
         Cut-offs: Romeo DM et al., Eur J Paediatr Neurol 2013;17:192–8; Novak I et al., JAMA Pediatr 2017;171:897–907. HINE: Haataja L
-        et al., J Pediatr 1999. The HINE proforma and training are sold by Mac Keith Press, so the items aren't reproduced here.
+        et al., J Pediatr 1999. Proforma © Mac Keith Press; used under our licence.
       </SourceNote>
     </div>
   );

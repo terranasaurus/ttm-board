@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
 import { Card } from "../../ui";
+import { Aims } from "./Aims";
 import { Ashworth } from "./Ashworth";
 import { Beighton } from "./Beighton";
 import { Gas } from "./Gas";
 import { HeadShape } from "./HeadShape";
-import { FunctionalMobility, HineReader, PediatricBalance } from "./Scales";
+import { Help } from "./Help";
+import { Hine } from "./Hine";
+import { FunctionalMobility, PediatricBalance } from "./Scales";
 import { SixMinuteWalk, Tuds, Tug } from "./TimedTests";
 import { Torticollis } from "./Torticollis";
 
@@ -21,6 +24,8 @@ interface Measure {
 }
 
 export const MEASURES: Measure[] = [
+  { key: "aims", name: "Alberta Infant Motor Scale", short: "AIMS", group: "Infant motor", ages: "0–18 months", what: "58-item observational motor assessment with percentile and PDF report", Component: Aims },
+  { key: "help", name: "Hawaii Early Learning Profile (HELP) 0-3", short: "HELP", group: "Development", ages: "0–36 months", what: "Curriculum-based assessment, 62 strands, with the HELP 0-3 Profile and PDF", Component: Help },
   { key: "cmt", name: "Torticollis severity grade", short: "CMT grade", group: "Head & neck", ages: "0–24 months", what: "APTA CPG severity grade from age, rotation difference and SCM mass", Component: Torticollis },
   { key: "head-shape", name: "Head shape (CVAI & cephalic index)", short: "Head shape", group: "Head & neck", ages: "Infants", what: "Plagiocephaly level and brachycephaly from caliper measurements", Component: HeadShape },
   { key: "pbs", name: "Pediatric Balance Scale", short: "PBS", group: "Balance & mobility", ages: "2–13 years", what: "14-item functional balance scale with age cut scores", Component: PediatricBalance },
@@ -31,13 +36,13 @@ export const MEASURES: Measure[] = [
   { key: "gas", name: "Goal Attainment Scaling", short: "GAS", group: "Goals & function", ages: "Any age", what: "Change on individual IFSP / plan-of-care goals as one T-score", Component: Gas },
   { key: "beighton", name: "Beighton score", short: "Beighton", group: "Joints & tone", ages: "Children and adults", what: "Generalized joint hypermobility (9-point screen)", Component: Beighton },
   { key: "mas", name: "Modified Ashworth Scale", short: "MAS", group: "Joints & tone", ages: "Any age", what: "Resistance to passive stretch (grade reference)", Component: Ashworth },
-  { key: "hine", name: "HINE score interpreter", short: "HINE", group: "Neuro screen", ages: "3–12 months corrected", what: "Published CP-risk cut-offs for a HINE global score", Component: HineReader },
+  { key: "hine", name: "Hammersmith Infant Neurological Examination", short: "HINE", group: "Neuro screen", ages: "2–24 months corrected", what: "Full 26-item exam with asymmetries, cut-offs and PDF report", Component: Hine },
 ];
 
-const GROUP_ORDER = ["Head & neck", "Balance & mobility", "Joints & tone", "Goals & function", "Neuro screen"];
+const GROUP_ORDER = ["Infant motor", "Development", "Head & neck", "Balance & mobility", "Joints & tone", "Goals & function", "Neuro screen"];
 
 export function OutcomeMeasures() {
-  const [key, setKey] = useState<string>("cmt");
+  const [key, setKey] = useState<string>("aims");
 
   // Deep link: /toolbox#measure-beighton opens that measure.
   useEffect(() => {
@@ -53,7 +58,7 @@ export function OutcomeMeasures() {
     <Card
       id="measures"
       title="Outcome measures"
-      description="Free, published measures we can use without buying a licence. Scores are worked out in your browser and never saved; copy what you need into the note."
+      description="Published measures and full scoring forms. Scores are worked out in your browser; copy what you need into the note, or export the report where a measure offers one."
     >
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <nav aria-label="Outcome measures" className="min-w-0">

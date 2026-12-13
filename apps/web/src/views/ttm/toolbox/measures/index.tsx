@@ -7,7 +7,8 @@ import { Ashworth } from "./Ashworth";
 import { Beighton } from "./Beighton";
 import { Gas } from "./Gas";
 import { HeadShape } from "./HeadShape";
-import { FunctionalMobility, HineReader, PediatricBalance } from "./Scales";
+import { Hine } from "./Hine";
+import { FunctionalMobility, PediatricBalance } from "./Scales";
 import { SixMinuteWalk, Tuds, Tug } from "./TimedTests";
 import { Torticollis } from "./Torticollis";
 
@@ -33,7 +34,7 @@ export const MEASURES: Measure[] = [
   { key: "gas", name: "Goal Attainment Scaling", short: "GAS", group: "Goals & function", ages: "Any age", what: "Change on individual IFSP / plan-of-care goals as one T-score", Component: Gas },
   { key: "beighton", name: "Beighton score", short: "Beighton", group: "Joints & tone", ages: "Children and adults", what: "Generalized joint hypermobility (9-point screen)", Component: Beighton },
   { key: "mas", name: "Modified Ashworth Scale", short: "MAS", group: "Joints & tone", ages: "Any age", what: "Resistance to passive stretch (grade reference)", Component: Ashworth },
-  { key: "hine", name: "HINE score interpreter", short: "HINE", group: "Neuro screen", ages: "3–12 months corrected", what: "Published CP-risk cut-offs for a HINE global score", Component: HineReader },
+  { key: "hine", name: "Hammersmith Infant Neurological Examination", short: "HINE", group: "Neuro screen", ages: "2–24 months corrected", what: "Full 26-item exam with asymmetries, cut-offs and PDF report", Component: Hine },
 ];
 
 const GROUP_ORDER = ["Infant motor", "Head & neck", "Balance & mobility", "Joints & tone", "Goals & function", "Neuro screen"];

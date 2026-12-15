@@ -35,7 +35,7 @@ describe("ListController", () => {
     const result = await controller.create(user as never, {
       name: "To do",
       boardPublicId: "board_12345",
-    } as never);
+    });
 
     expect(result).toEqual({ publicId: "list_1", name: "To do" });
     expect(mockListService.create).toHaveBeenCalledWith({
@@ -48,9 +48,7 @@ describe("ListController", () => {
   it("passes the current user's id and path param through to delete", async () => {
     mockListService.delete.mockResolvedValue({ success: true });
 
-    const result = await controller.delete(user as never, "list_12345");
-
-    expect(result).toEqual({ success: true });
+    await controller.delete(user as never, "list_12345");
     expect(mockListService.delete).toHaveBeenCalledWith({
       listPublicId: "list_12345",
       userId: "user_1",
@@ -66,7 +64,7 @@ describe("ListController", () => {
     const result = await controller.update(user as never, "list_12345", {
       name: "Doing",
       index: 1,
-    } as never);
+    });
 
     expect(result).toEqual({ publicId: "list_12345", name: "Doing" });
     expect(mockListService.update).toHaveBeenCalledWith({

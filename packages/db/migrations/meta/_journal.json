@@ -267,6 +267,76 @@
       "when": 1790111796287,
       "tag": "20260922211636_BackfillBoardMembers",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794520876007,
+      "tag": "20261112220116_AddApiKeyConfigId",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794566949613,
+      "tag": "20261113104909_AddStripeSubscriptionFields",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795602275504,
+      "tag": "20261125102435_AddCardArchive",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795777115032,
+      "tag": "20261127105835_AddBoardLabels",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795985910720,
+      "tag": "20261129205830_AddCardPosition",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795985912310,
+      "tag": "20261129205832_BackfillCardPosition",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796050930568,
+      "tag": "20261130150210_AddListChecklistPosition",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796050931849,
+      "tag": "20261130150211_BackfillListChecklistPosition",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796137493323,
+      "tag": "20261201150453_AddCardSearchVector",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796818936817,
+      "tag": "20261209122216_AddInviteEmailSent",
+      "breakpoints": true
     }
   ]
 }

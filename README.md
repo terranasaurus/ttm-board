@@ -39,7 +39,7 @@ See our [roadmap](https://kan.bn/kan/roadmap) for upcoming features.
 ## Made With
 
 - [Next.js](https://nextjs.org/?ref=kan.bn)
-- [tRPC](https://trpc.io/?ref=kan.bn)
+- [NestJS](https://nestjs.com/?ref=kan.bn)
 - [Better Auth](https://better-auth.com/?ref=kan.bn)
 - [Tailwind CSS](https://tailwindcss.com/?ref=kan.bn)
 - [Drizzle ORM](https://orm.drizzle.team/?ref=kan.bn)
@@ -53,6 +53,12 @@ The easiest way to deploy Kan is through Railway. We've partnered with Railway t
 
 <a href="https://railway.com/deploy/kan?referralCode=bZPsr2&utm_medium=integration&utm_source=template&utm_campaign=generic">
   <img src="https://railway.app/button.svg" alt="Deploy on Railway" height="40" />
+</a>
+
+You can also run Kan as a managed pod on PikaPods.
+
+<a href="https://www.pikapods.com/pods?run=kan">
+  <img src="https://www.pikapods.com/static/run-button.svg" alt="Run on PikaPods" height="40" />
 </a>
 
 ### Docker Compose
@@ -77,6 +83,8 @@ The application will be available at http://localhost:3000 (or the port specifie
 - To view logs: `docker compose logs -f`
 - To restart the containers: `docker compose restart`
 - To rebuild after code changes: `docker compose up -d --build`
+
+To run the web app and API as separate containers, see [Separate containers](https://docs.kan.bn/self-hosting/introduction#separate-containers).
 
 ## Local Development
 
@@ -111,7 +119,7 @@ At minimum, you'll need:
 
 | Variable               | Description                   | Example                                  |
 | ----------------------- | ------------------------------ | ----------------------------------------- |
-| `POSTGRES_URL`          | PostgreSQL connection URL      | `postgres://user:pass@localhost:5432/db`  |
+| `POSTGRES_URL`          | PostgreSQL connection URL      | `postgres://kan:pass@postgres:5432/kan_db`  |
 | `NEXT_PUBLIC_BASE_URL`  | Base URL of your installation  | `http://localhost:3000`                   |
 | `BETTER_AUTH_SECRET`    | Auth encryption secret         | Random 32+ char string                    |
 

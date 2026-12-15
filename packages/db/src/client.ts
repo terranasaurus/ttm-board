@@ -4,16 +4,24 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 import { attachDatabasePool } from "@vercel/functions";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
+import { migrate as migratePg } from "drizzle-orm/node-postgres/migrator";
 import { drizzle as drizzlePgLite } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { Pool } from "pg";
-import { parse as parseConnectionString, toClientConfig } from "pg-connection-string";
+import {
+  parse as parseConnectionString,
+  toClientConfig,
+} from "pg-connection-string";
 
 import { createLogger } from "@kan/logger";
 
 import * as schema from "./schema";
 
 const log = createLogger("db");
+
+// The bundled API images set this; from source it's relative to apps/<app>.
+const MIGRATIONS_FOLDER =
+  process.env.KAN_MIGRATIONS_FOLDER ?? "../../packages/db/migrations";
 
 export const pgliteExtensions = { pg_trgm, uuid_ossp };
 
@@ -76,12 +84,16 @@ export const createDrizzleClient = (): dbClient => {
     log.warn("POSTGRES_URL not set, falling back to PGLite");
 
     const client = new PGlite({
-      dataDir: "./pgdata",
+      // Resolves to apps/web/pgdata from both apps, where releases before the
+      // API split kept it.
+      dataDir: "../web/pgdata",
       extensions: pgliteExtensions,
     });
     const db = drizzlePgLite(client, { schema });
 
-    migrate(db, { migrationsFolder: "../../packages/db/migrations" });
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER }).catch((err: unknown) =>
+      log.error({ err }, "PGLite migration failed"),
+    );
 
     return db as unknown as dbClient;
   }
@@ -103,8 +115,14 @@ export const createDrizzleClient = (): dbClient => {
   );
   // no-verify is a pg-only extension, not a real libpq sslmode, so
   // useLibpqCompat doesn't recognize it and would silently start verifying.
-  if (parsedConnection.sslmode === "no-verify" && typeof parsedConnection.ssl === "object") {
-    parsedConnection.ssl = { ...parsedConnection.ssl, rejectUnauthorized: false };
+  if (
+    parsedConnection.sslmode === "no-verify" &&
+    typeof parsedConnection.ssl === "object"
+  ) {
+    parsedConnection.ssl = {
+      ...parsedConnection.ssl,
+      rejectUnauthorized: false,
+    };
   }
   // TTM: small per-instance pool for serverless, and a pinned Supabase CA
   // (when set) takes precedence over whatever TLS the URL asked for.
@@ -119,9 +137,16 @@ export const createDrizzleClient = (): dbClient => {
   // The pool drops the dead client and reconnects on the next query.
   pool.on("error", (err) => log.error({ err }, "Postgres pool error"));
 
+<<<<<<< HEAD
   // Lets Vercel drain the pool before a function instance is suspended, so
   // idle connections are released instead of lingering on the database side.
   attachDatabasePool(pool);
 
   return drizzlePg(pool, { schema }) as dbClient;
+=======
+  return drizzlePg(pool, { schema });
+>>>>>>> upstream/main
 };
+
+export const runMigrations = (db: dbClient) =>
+  migratePg(db, { migrationsFolder: MIGRATIONS_FOLDER });

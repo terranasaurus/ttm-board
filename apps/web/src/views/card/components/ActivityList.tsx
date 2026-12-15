@@ -2,12 +2,13 @@ import type { Locale as DateFnsLocale } from "date-fns";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { format, formatDistanceToNow, isSameYear } from "date-fns";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   HiOutlineArrowLeft,
   HiOutlineArrowRight,
   HiOutlineCheckCircle,
   HiOutlineClock,
+  HiOutlineInboxStack,
   HiOutlinePaperClip,
   HiOutlinePencil,
   HiOutlinePlus,
@@ -17,31 +18,28 @@ import {
   HiOutlineUserPlus,
 } from "react-icons/hi2";
 
-import type {
-  GetCardActivitiesOutput,
-  GetCardByIdOutput,
-} from "@kan/api/types";
+import { useGetCardActivities } from "@kan/api-client/hooks";
 import { authClient } from "@kan/auth/client";
 
 import type { ActivitySortOrder } from "~/hooks/useActivitySortOrder";
+import type { CardActivities } from "~/utils/cardCache";
 import Avatar from "~/components/Avatar";
 import { useLocalisation } from "~/hooks/useLocalisation";
-import { api } from "~/utils/api";
+import { usePopup } from "~/providers/popup";
+import { useCardCache } from "~/utils/cardCache";
 import { getAvatarUrl } from "~/utils/helpers";
 import Comment from "./Comment";
 
-type ActivityType =
-  NonNullable<GetCardByIdOutput>["activities"][number]["type"];
+type ActivityType = CardActivities["results"][number]["type"];
 
-type ActivityWithMergedLabels =
-  GetCardActivitiesOutput["activities"][number] & {
-    mergedLabels?: string[];
-    attachment?: {
-      publicId: string;
-      filename: string;
-      originalFilename: string;
-    } | null;
-  };
+type ActivityWithMergedLabels = CardActivities["results"][number] & {
+  mergedLabels?: string[];
+  attachment?: {
+    publicId: string;
+    filename: string;
+    originalFilename: string;
+  } | null;
+};
 
 const truncate = (value: string | null, maxLength = 50) => {
   if (!value) return value;
@@ -143,6 +141,8 @@ const getActivityText = ({
     "card.updated.dueDate.added": t`set the due date`,
     "card.updated.dueDate.updated": t`updated the due date`,
     "card.updated.dueDate.removed": t`removed the due date`,
+    "card.archived": t`archived the card`,
+    "card.unarchived": t`unarchived the card`,
   } as const;
 
   if (!(type in ACTIVITY_TYPE_MAP)) return null;
@@ -350,6 +350,8 @@ const ACTIVITY_ICON_MAP: Partial<Record<ActivityType, React.ReactNode | null>> =
     "card.updated.dueDate.added": <HiOutlineClock />,
     "card.updated.dueDate.updated": <HiOutlineClock />,
     "card.updated.dueDate.removed": <HiOutlineClock />,
+    "card.archived": <HiOutlineInboxStack />,
+    "card.unarchived": <HiOutlineInboxStack />,
   } as const;
 
 const getActivityIcon = (
@@ -375,7 +377,7 @@ const ActivityItems = ({
   isLoading,
   isViewOnly,
 }: {
-  activities: GetCardActivitiesOutput["activities"];
+  activities: CardActivities["results"];
   cardPublicId: string;
   isLoading: boolean;
   isViewOnly?: boolean;
@@ -394,8 +396,8 @@ const ActivityItems = ({
       isSelf: activity.member?.user?.id === sessionData?.user.id,
       label: activity.label?.name ?? null,
       fromTitle: activity.fromTitle ?? null,
-      fromDueDate: activity.fromDueDate ?? null,
-      toDueDate: activity.toDueDate ?? null,
+      fromDueDate: activity.fromDueDate ? new Date(activity.fromDueDate) : null,
+      toDueDate: activity.toDueDate ? new Date(activity.toDueDate) : null,
       dateLocale,
       mergedLabels: (activity as ActivityWithMergedLabels).mergedLabels,
       attachmentName:
@@ -409,11 +411,12 @@ const ActivityItems = ({
           key={activity.publicId}
           publicId={activity.comment?.publicId}
           cardPublicId={cardPublicId}
+          userId={activity.user?.id ?? null}
           name={activity.user?.name ?? ""}
           email={activity.user?.email ?? ""}
           image={activity.user?.image ?? null}
           isLoading={isLoading}
-          createdAt={activity.createdAt.toISOString()}
+          createdAt={activity.createdAt}
           comment={activity.comment?.comment}
           isEdited={!!activity.comment?.updatedAt}
           isAuthor={activity.comment?.createdBy === sessionData?.user.id}
@@ -442,7 +445,7 @@ const ActivityItems = ({
             isLoading={isLoading}
           />
           {index !== activities.length - 1 && (
-            <div className="absolute bottom-[-14px] left-1/2 top-[30px] w-0.5 -translate-x-1/2 bg-light-600 dark:bg-dark-600" />
+            <div className="absolute top-[30px] bottom-[-14px] left-1/2 w-0.5 -translate-x-1/2 bg-light-600 dark:bg-dark-600" />
           )}
         </div>
         <p className="text-sm">
@@ -476,16 +479,23 @@ const ActivityList = ({
   recentCommentPublicIds?: string[];
   isViewOnly?: boolean;
 }) => {
-  const utils = api.useUtils();
-  const [allActivities, setAllActivities] = useState<
-    GetCardActivitiesOutput["activities"]
-  >([]);
-  const [hasMore, setHasMore] = useState(true);
+  const cardCache = useCardCache();
+  const { showPopup } = usePopup();
+  const showLoadError = useCallback(
+    () =>
+      showPopup({
+        header: t`Unable to load activities`,
+        message: t`Please try again later, or contact customer support.`,
+        icon: "error",
+      }),
+    [showPopup],
+  );
+  const [allActivities, setAllActivities] = useState<CardActivities["results"]>(
+    [],
+  );
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [nextCursorPublicId, setNextCursorPublicId] = useState<string | null>(
-    null,
-  );
+  const hasMore = nextCursor !== null;
 
   const isFullyExpandedRef = useRef(false);
   const lastDataUpdatedAtRef = useRef<number | null>(null);
@@ -494,36 +504,34 @@ const ActivityList = ({
     data: firstPageData,
     isFetching: isFetchingFirst,
     dataUpdatedAt,
-  } = api.card.getActivities.useQuery(
+  } = useGetCardActivities(
+    cardPublicId,
+    { limit: ACTIVITIES_PAGE_SIZE, order },
     {
-      cardPublicId,
-      limit: ACTIVITIES_PAGE_SIZE,
-      order,
-    },
-    {
-      enabled: !!cardPublicId && cardPublicId.length >= 12,
+      query: {
+        enabled: !!cardPublicId && cardPublicId.length >= 12,
+        select: (res) => res.data,
+      },
     },
   );
-  const { data: recentPageData } = api.card.getActivities.useQuery(
+  const { data: recentPageData } = useGetCardActivities(
+    cardPublicId,
+    { limit: 100, order: "newest" },
     {
-      cardPublicId,
-      limit: 100,
-      order: "newest",
-    },
-    {
-      enabled:
-        order === "oldest" &&
-        recentCommentPublicIds.length > 0 &&
-        !!cardPublicId &&
-        cardPublicId.length >= 12,
+      query: {
+        enabled:
+          order === "oldest" &&
+          recentCommentPublicIds.length > 0 &&
+          !!cardPublicId &&
+          cardPublicId.length >= 12,
+        select: (res) => res.data,
+      },
     },
   );
 
   useEffect(() => {
     setAllActivities([]);
-    setHasMore(true);
     setNextCursor(null);
-    setNextCursorPublicId(null);
     isFullyExpandedRef.current = false;
     lastDataUpdatedAtRef.current = null;
   }, [cardPublicId, order]);
@@ -534,22 +542,18 @@ const ActivityList = ({
     if (firstPageData && dataUpdatedAt !== lastDataUpdatedAtRef.current) {
       lastDataUpdatedAtRef.current = dataUpdatedAt;
 
-      if (isFullyExpandedRef.current && firstPageData.hasMore) {
-        setAllActivities(firstPageData.activities);
-        setHasMore(firstPageData.hasMore);
+      if (isFullyExpandedRef.current && firstPageData.nextCursor) {
+        setAllActivities(firstPageData.results);
 
         const fetchAllRemaining = async () => {
-          let currentActivities = [...firstPageData.activities];
-          let currentHasMore = firstPageData.hasMore;
+          let currentActivities = [...firstPageData.results];
           let currentCursor = firstPageData.nextCursor;
-          let currentCursorPublicId = firstPageData.nextCursorPublicId;
 
-          while (currentHasMore && currentCursor && currentCursorPublicId) {
-            const nextPage = await utils.card.getActivities.fetch({
+          while (currentCursor) {
+            const nextPage = await cardCache.getActivities.fetch({
               cardPublicId,
               limit: ACTIVITIES_PAGE_SIZE,
               cursor: currentCursor,
-              cursorPublicId: currentCursorPublicId,
               order,
             });
             if (cancelled) return;
@@ -557,30 +561,24 @@ const ActivityList = ({
             const existingIds = new Set(
               currentActivities.map((a) => a.publicId),
             );
-            const newActivities = nextPage.activities.filter(
+            const newActivities = nextPage.results.filter(
               (a: { publicId: string }) => !existingIds.has(a.publicId),
             );
             currentActivities = [...currentActivities, ...newActivities];
-            currentHasMore = nextPage.hasMore;
             currentCursor = nextPage.nextCursor;
-            currentCursorPublicId = nextPage.nextCursorPublicId;
           }
 
           if (cancelled) return;
           setAllActivities(currentActivities);
-          setHasMore(currentHasMore);
           setNextCursor(currentCursor);
-          setNextCursorPublicId(currentCursorPublicId);
         };
 
-        void fetchAllRemaining();
+        fetchAllRemaining().catch(showLoadError);
       } else {
-        setAllActivities(firstPageData.activities);
-        setHasMore(firstPageData.hasMore);
+        setAllActivities(firstPageData.results);
         setNextCursor(firstPageData.nextCursor);
-        setNextCursorPublicId(firstPageData.nextCursorPublicId);
 
-        if (!firstPageData.hasMore) {
+        if (!firstPageData.nextCursor) {
           isFullyExpandedRef.current = true;
         }
       }
@@ -594,34 +592,34 @@ const ActivityList = ({
     dataUpdatedAt,
     cardPublicId,
     order,
-    utils.card.getActivities,
+    cardCache.getActivities,
+    showLoadError,
   ]);
 
   const handleLoadMore = async () => {
-    if (isLoadingMore || !hasMore || !nextCursor || !nextCursorPublicId) return;
+    if (isLoadingMore || !nextCursor) return;
 
     setIsLoadingMore(true);
     try {
-      const nextPage = await utils.card.getActivities.fetch({
+      const nextPage = await cardCache.getActivities.fetch({
         cardPublicId,
         limit: ACTIVITIES_PAGE_SIZE,
         cursor: nextCursor,
-        cursorPublicId: nextCursorPublicId,
         order,
       });
 
       const existingIds = new Set(allActivities.map((a) => a.publicId));
-      const newActivities = nextPage.activities.filter(
+      const newActivities = nextPage.results.filter(
         (a: { publicId: string }) => !existingIds.has(a.publicId),
       );
       setAllActivities((prev) => [...prev, ...newActivities]);
-      setHasMore(nextPage.hasMore);
       setNextCursor(nextPage.nextCursor);
-      setNextCursorPublicId(nextPage.nextCursorPublicId);
 
-      if (!nextPage.hasMore) {
+      if (!nextPage.nextCursor) {
         isFullyExpandedRef.current = true;
       }
+    } catch {
+      showLoadError();
     } finally {
       setIsLoadingMore(false);
     }
@@ -636,7 +634,7 @@ const ActivityList = ({
   const recentCommentIds = new Set(recentCommentPublicIds);
   const recentActivities =
     order === "oldest"
-      ? (recentPageData?.activities ?? [])
+      ? (recentPageData?.results ?? [])
           .filter(
             (activity) =>
               activity.comment?.publicId &&

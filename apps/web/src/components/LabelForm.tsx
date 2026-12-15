@@ -2,18 +2,23 @@ import { Listbox, Transition } from "@headlessui/react";
 import { t } from "@lingui/core/macro";
 import { Fragment, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { HiChevronUpDown, HiXMark } from "react-icons/hi2";
+import { HiCheck, HiChevronUpDown, HiXMark } from "react-icons/hi2";
+import { twMerge } from "tailwind-merge";
 
 import type { Colour } from "@kan/shared/constants";
 import {
+  useCreateBoardLabel,
   useCreateLabel,
+  useGetBoardLabels,
   useGetLabel,
+  useUpdateBoardLabel,
   useUpdateLabel,
 } from "@kan/api-client/hooks";
 import { colours } from "@kan/shared/constants";
 
 import Button from "~/components/Button";
 import Input from "~/components/Input";
+import { menuContentClass, menuItemClass } from "~/components/menuStyles";
 import Toggle from "~/components/Toggle";
 import { useModal } from "~/providers/modal";
 import { resolveLabelColour } from "~/utils/labelColours";
@@ -24,37 +29,46 @@ interface LabelFormInput {
   isCreateAnotherEnabled?: boolean;
 }
 
+// With a workspacePublicId it edits the workspace's board labels instead of a board's card labels.
 export function LabelForm({
-  boardPublicId,
+  boardPublicId = "",
+  workspacePublicId,
   refetch,
   isEdit,
 }: {
-  boardPublicId: string;
+  boardPublicId?: string;
+  workspacePublicId?: string;
   refetch: () => void;
   isEdit?: boolean;
 }) {
   const { closeModal, entityId, openModal, setModalState } = useModal();
 
-  const label = useGetLabel(entityId, {
-    query: { enabled: !!isEdit && entityId.length >= 12 },
+  const cardLabel = useGetLabel(entityId, {
+    query: {
+      enabled: !workspacePublicId && !!isEdit && entityId.length >= 12,
+    },
   });
+  const boardLabels = useGetBoardLabels(workspacePublicId ?? "", {
+    query: { enabled: !!workspacePublicId && !!isEdit },
+  });
+  const existing = workspacePublicId
+    ? boardLabels.data?.data.results.find((l) => l.publicId === entityId)
+    : cardLabel.data?.data;
 
   const { control, register, reset, handleSubmit, setValue, watch } =
     useForm<LabelFormInput>({
       values: {
-        name: isEdit && label.data?.data.name ? label.data.data.name : "",
-        colour: resolveLabelColour(
-          isEdit ? label.data?.data.colourCode : undefined,
-        ),
+        name: isEdit && existing?.name ? existing.name : "",
+        colour: resolveLabelColour(isEdit ? existing?.colourCode : undefined),
         isCreateAnotherEnabled: false,
       },
     });
 
   const isCreateAnotherEnabled = watch("isCreateAnotherEnabled");
 
-  const createLabel = useCreateLabel({
+  const createMutation = {
     mutation: {
-      onSuccess: (newLabel) => {
+      onSuccess: (newLabel: { data: { publicId: string } }) => {
         const currentColourIndex = colours.findIndex(
           (c) => c.code === watch("colour").code,
         );
@@ -76,36 +90,35 @@ export function LabelForm({
         }
       },
     },
-  });
-
-  const updateLabel = useUpdateLabel({
+  };
+  const updateMutation = {
     mutation: {
       onSuccess: () => {
         refetch();
         closeModal();
       },
     },
-  });
+  };
+  const createLabel = useCreateLabel(createMutation);
+  const updateLabel = useUpdateLabel(updateMutation);
+  const createBoardLabel = useCreateBoardLabel(createMutation);
+  const updateBoardLabel = useUpdateBoardLabel(updateMutation);
 
   const onSubmit = (values: LabelFormInput) => {
     if (!values.colour.code) return;
+    const data = { name: values.name, colourCode: values.colour.code };
 
-    if (isEdit) {
+    if (workspacePublicId) {
+      if (isEdit)
+        updateBoardLabel.mutate({ boardLabelPublicId: entityId, data });
+      else createBoardLabel.mutate({ workspacePublicId, data });
+    } else if (isEdit) {
       updateLabel.mutate({
-        labelPublicId: label.data?.data.publicId ?? "",
-        data: {
-          name: values.name,
-          colourCode: values.colour.code,
-        },
+        labelPublicId: existing?.publicId ?? "",
+        data,
       });
     } else {
-      createLabel.mutate({
-        data: {
-          name: values.name,
-          colourCode: values.colour.code,
-          boardPublicId,
-        },
-      });
+      createLabel.mutate({ data: { ...data, boardPublicId } });
     }
   };
 
@@ -119,18 +132,18 @@ export function LabelForm({
     <form onSubmit={handleSubmit(onSubmit)}>
       <div className="px-5 pt-5">
         <div className="flex w-full items-center justify-between pb-4 text-neutral-900 dark:text-dark-1000">
-          <h2 className="text-sm font-medium">
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-dark-1000">
             {isEdit ? t`Edit label` : t`New label`}
           </h2>
           <button
             type="button"
-            className="rounded p-1 hover:bg-light-300 focus:outline-none dark:hover:bg-dark-300"
+            className="rounded-md p-1 hover:bg-light-200 focus:outline-hidden dark:hover:bg-dark-300"
             onClick={(e) => {
               e.preventDefault();
               closeModal();
             }}
           >
-            <HiXMark size={18} className="text-light-900 dark:text-dark-900" />
+            <HiXMark size={16} className="text-light-900 dark:text-dark-900" />
           </button>
         </div>
 
@@ -149,15 +162,15 @@ export function LabelForm({
           name="colour"
           control={control}
           render={({ field }) => (
-            <Listbox {...field}>
+            <Listbox value={field.value} onChange={field.onChange} by="code">
               {({ open }) => (
                 <>
                   <div className="relative mt-4">
-                    <Listbox.Button className="block w-full rounded-md border-0 bg-white/5 px-4 py-1.5 shadow-sm ring-1 ring-inset ring-light-600 focus:ring-2 focus:ring-inset focus:ring-light-600 dark:bg-dark-300 dark:text-dark-1000 dark:ring-dark-700 dark:focus:ring-dark-700 sm:text-sm sm:leading-6">
+                    <Listbox.Button className="block w-full rounded-md border-0 bg-white/5 px-4 py-1.5 shadow-xs ring-1 ring-light-600 ring-inset focus:ring-2 focus:ring-light-600 focus:ring-inset sm:text-sm sm:leading-6 dark:bg-dark-300 dark:text-dark-1000 dark:ring-dark-700 dark:focus:ring-dark-700">
                       <span className="flex items-center">
                         <span
                           style={{ backgroundColor: field.value.code }}
-                          className={`inline-block h-2 w-2 flex-shrink-0 rounded-full`}
+                          className={`inline-block h-2 w-2 shrink-0 rounded-full`}
                         />
                         <span className="ml-3 block truncate">
                           {field.value.name}
@@ -178,27 +191,25 @@ export function LabelForm({
                       leaveFrom="opacity-100"
                       leaveTo="opacity-0"
                     >
-                      <Listbox.Options className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-light-50 py-2 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none dark:bg-dark-300 sm:text-sm">
+                      <Listbox.Options
+                        className={twMerge(
+                          menuContentClass,
+                          "absolute z-10 mt-1 max-h-60 w-full",
+                        )}
+                      >
                         {colours.map((colour, index) => (
                           <Listbox.Option
                             key={`colours_${index}`}
-                            className="relative cursor-default select-none px-2 text-neutral-900 dark:text-dark-1000"
+                            className={twMerge(menuItemClass, "group")}
                             value={colour}
                           >
-                            {() => (
-                              <>
-                                <div className="flex items-center rounded-[5px] p-2 hover:bg-light-200 dark:hover:bg-dark-400">
-                                  <span
-                                    style={{ backgroundColor: colour.code }}
-                                    className="ml-2 inline-block h-2 w-2 flex-shrink-0 rounded-full"
-                                    aria-hidden="true"
-                                  />
-                                  <span className="ml-3 block truncate font-normal">
-                                    {colour.name}
-                                  </span>
-                                </div>
-                              </>
-                            )}
+                            <span
+                              style={{ backgroundColor: colour.code }}
+                              className="inline-block h-2 w-2 shrink-0 rounded-full"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{colour.name}</span>
+                            <HiCheck className="invisible ml-auto h-3.5 w-3.5 group-aria-selected:visible" />
                           </Listbox.Option>
                         ))}
                       </Listbox.Options>
@@ -211,7 +222,7 @@ export function LabelForm({
         />
       </div>
 
-      <div className="mt-12 flex items-center justify-end space-x-4 border-t border-light-600 px-5 pb-5 pt-5 dark:border-dark-600">
+      <div className="mt-5 flex items-center justify-end space-x-4 border-t border-light-400 px-5 py-4 dark:border-dark-400">
         {!isEdit && (
           <Toggle
             label={t`Create another`}
@@ -225,16 +236,28 @@ export function LabelForm({
         <div className="space-x-2">
           {isEdit && (
             <Button
+              size="sm"
               type="button"
               variant="secondary"
-              onClick={() => openModal("DELETE_LABEL", entityId)}
+              onClick={() =>
+                openModal(
+                  workspacePublicId ? "DELETE_BOARD_LABEL" : "DELETE_LABEL",
+                  entityId,
+                )
+              }
             >
               {t`Delete`}
             </Button>
           )}
           <Button
+            size="sm"
             type="submit"
-            isLoading={updateLabel.isPending || createLabel.isPending}
+            isLoading={
+              updateLabel.isPending ||
+              createLabel.isPending ||
+              updateBoardLabel.isPending ||
+              createBoardLabel.isPending
+            }
             disabled={!watch("name")}
           >
             {isEdit ? t`Update label` : t`Create label`}

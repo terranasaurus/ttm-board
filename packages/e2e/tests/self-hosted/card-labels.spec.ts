@@ -7,7 +7,7 @@ import { CardPage } from "../support/pages/card-page";
 import { DashboardPage } from "../support/pages/dashboard-page";
 import { SelfHostedOnboardingPage } from "../support/pages/self-hosted-onboarding-page";
 import { createTestUser } from "../support/test-user";
-import { waitForResponsePath } from "../support/wait-for-trpc";
+import { waitForResponsePath } from "../support/wait-for-api";
 
 test(
   "a label can be created, assigned, and edited with a custom colour",
@@ -36,8 +36,8 @@ test(
     await page.reload();
     await expect(card.assignedLabelBadge("Urgent")).toBeVisible();
 
-    const response = await page.request.put(
-      `${apiBaseURL}/labels/${labelPublicId}`,
+    const response = await page.request.patch(
+      `${apiBaseURL}/v1/labels/${labelPublicId}`,
       {
         data: {
           name: "Urgent",
@@ -53,7 +53,7 @@ test(
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("button", { name: "#4bce97" })).toBeVisible();
 
-    const updated = waitForResponsePath(page, "/labels", "PUT");
+    const updated = waitForResponsePath(page, "/labels", "PATCH");
     await dialog.getByRole("button", { name: "Update label" }).click();
     const updatedResponse = await updated;
     expect(updatedResponse.ok()).toBe(true);

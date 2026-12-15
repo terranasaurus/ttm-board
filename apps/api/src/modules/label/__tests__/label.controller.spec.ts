@@ -58,7 +58,7 @@ describe("LabelController", () => {
       name: "Bug",
       boardPublicId: "board_12345",
       colourCode: "#ff0000",
-    } as never);
+    });
 
     expect(result).toEqual({
       publicId: "label_12345",
@@ -83,7 +83,7 @@ describe("LabelController", () => {
     const result = await controller.update(user as never, "label_12345", {
       name: "Feature",
       colourCode: "#00ff00",
-    } as never);
+    });
 
     expect(result).toEqual({
       publicId: "label_12345",
@@ -101,9 +101,7 @@ describe("LabelController", () => {
   it("passes the current user's id and path param through to delete", async () => {
     mockLabelService.delete.mockResolvedValue({ success: true });
 
-    const result = await controller.delete(user as never, "label_12345");
-
-    expect(result).toEqual({ success: true });
+    await controller.delete(user as never, "label_12345");
     expect(mockLabelService.delete).toHaveBeenCalledWith({
       labelPublicId: "label_12345",
       userId: "user_1",

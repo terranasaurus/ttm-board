@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { KanClient } from "../client.js";
@@ -8,7 +8,7 @@ describe("create_board", () => {
   it("forwards documented input with the backend-required empty arrays", async () => {
     const tools = new Map<string, (...args: unknown[]) => unknown>();
     const server = {
-      tool: (name: string, ...args: unknown[]) => {
+      registerTool: (name: string, ...args: unknown[]) => {
         tools.set(name, args.at(-1) as (...args: unknown[]) => unknown);
       },
     } as unknown as McpServer;
@@ -37,20 +37,49 @@ describe("create_board", () => {
   });
 });
 
+describe("get_board", () => {
+  it("forwards due date filters as repeated dueDateFilters params", async () => {
+    const tools = new Map<string, (...args: unknown[]) => unknown>();
+    const server = {
+      registerTool: (name: string, ...args: unknown[]) => {
+        tools.set(name, args.at(-1) as (...args: unknown[]) => unknown);
+      },
+    } as unknown as McpServer;
+    const request = vi.fn().mockResolvedValueOnce({ publicId: "board-123456" });
+    const client: KanClient = { request };
+
+    registerBoardTools(server, client);
+
+    await tools.get("get_board")?.({
+      boardPublicId: "board-123456",
+      dueDateFilters: ["overdue", "today"],
+    });
+
+    expect(request).toHaveBeenCalledWith(
+      "GET",
+      "/boards/board-123456?dueDateFilters=overdue&dueDateFilters=today",
+    );
+  });
+});
+
 describe("find_board_by_name", () => {
   it("resolves the workspace from GET /workspaces' nested membership shape", async () => {
     const tools = new Map<string, (...args: unknown[]) => unknown>();
     const server = {
-      tool: (name: string, ...args: unknown[]) => {
+      registerTool: (name: string, ...args: unknown[]) => {
         tools.set(name, args.at(-1) as (...args: unknown[]) => unknown);
       },
     } as unknown as McpServer;
     const request = vi
       .fn()
-      .mockResolvedValueOnce([
-        { role: "admin", workspace: { publicId: "ws-123456", name: "Eng" } },
-      ])
-      .mockResolvedValueOnce([{ publicId: "board-123456", name: "Roadmap" }]);
+      .mockResolvedValueOnce({
+        results: [
+          { role: "admin", workspace: { publicId: "ws-123456", name: "Eng" } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        results: [{ publicId: "board-123456", name: "Roadmap" }],
+      });
     const client: KanClient = { request };
 
     registerBoardTools(server, client);
@@ -77,7 +106,7 @@ describe("update_board", () => {
   it("sends the favorite flag as `favorite` in the update payload", async () => {
     const tools = new Map<string, (...args: unknown[]) => unknown>();
     const server = {
-      tool: (name: string, ...args: unknown[]) => {
+      registerTool: (name: string, ...args: unknown[]) => {
         tools.set(name, args.at(-1) as (...args: unknown[]) => unknown);
       },
     } as unknown as McpServer;
@@ -91,7 +120,7 @@ describe("update_board", () => {
       isFavorite: true,
     });
 
-    expect(request).toHaveBeenCalledWith("PUT", "/boards/board-123456", {
+    expect(request).toHaveBeenCalledWith("PATCH", "/boards/board-123456", {
       name: undefined,
       slug: undefined,
       visibility: undefined,

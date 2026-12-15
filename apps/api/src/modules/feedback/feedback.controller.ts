@@ -8,10 +8,11 @@ import {
 } from "@nestjs/common";
 import {
   ApiBearerAuth,
+  ApiExtension,
   ApiOperation,
-  ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { ZodResponse } from "nestjs-zod";
 
 import type { User } from "../../common/interfaces/user.interface.js";
 import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
@@ -22,6 +23,7 @@ import {
 } from "./dto/create-feedback.dto.js";
 import { FeedbackService } from "./feedback.service.js";
 
+@ApiExtension("x-internal", true)
 @ApiTags("Feedback")
 @ApiBearerAuth("bearer")
 @Controller("feedback")
@@ -32,7 +34,7 @@ export class FeedbackController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ operationId: "createFeedback", summary: "Submit feedback" })
-  @ApiResponse({ status: 201, type: CreateFeedbackResponseDto })
+  @ZodResponse({ status: 201, type: CreateFeedbackResponseDto })
   async create(
     @CurrentUser() user: User,
     @Body() input: CreateFeedbackDto,

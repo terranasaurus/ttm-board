@@ -2,17 +2,22 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { env } from "next-runtime-env";
 import { useState } from "react";
 
 import { authClient } from "@kan/auth/client";
+import { env } from "@kan/shared/env";
 
+import type { SocialProvidersProps } from "~/utils/social-providers";
 import { Auth } from "~/components/AuthForm";
 import { PageHead } from "~/components/PageHead";
+<<<<<<< HEAD
 import PatternedBackground from "~/components/PatternedBackground";
 import BrandMark from "~/components/BrandMark";
+=======
+import { AuthLayout } from "../components/AuthLayout";
+>>>>>>> upstream/main
 
-export default function SignUpPage() {
+export default function SignUpPage({ socialProviders }: SocialProvidersProps) {
   const router = useRouter();
   const isSignUpDisabled = env("NEXT_PUBLIC_DISABLE_SIGN_UP") === "true";
   const [isMagicLinkSent, setIsMagicLinkSent] = useState<boolean>(false);
@@ -29,6 +34,7 @@ export default function SignUpPage() {
     setMagicLinkRecipient(recipient);
   };
 
+<<<<<<< HEAD
   // TTM: sign-up stays reachable when it's invite-only, because people added
   // under Members create their account here; the server refuses anyone else.
   return (
@@ -78,6 +84,53 @@ export default function SignUpPage() {
           <PatternedBackground />
         </div>
       </main>
+=======
+  const isInviteFlow = redirect?.startsWith("/invite/");
+
+  if (isSignUpDisabled && !isInviteFlow) {
+    return (
+      <>
+        <PageHead title={t`Sign up | kan.bn`} />
+        <AuthLayout title={t`Sign up disabled`}>
+          <p className="text-center text-sm text-light-900 dark:text-dark-900">
+            {t`Sign up is currently disabled. Please try again later.`}
+          </p>
+        </AuthLayout>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHead title={t`Sign up | kan.bn`} />
+      <AuthLayout
+        title={isMagicLinkSent ? t`Check your inbox` : t`Get started`}
+        footer={
+          <Trans>
+            Already have an account?{" "}
+            <span className="font-medium text-light-1000 hover:underline dark:text-dark-1000">
+              <Link href={redirect ? `/login?next=${redirect}` : "/login"}>
+                Sign in
+              </Link>
+            </span>
+          </Trans>
+        }
+      >
+        {isMagicLinkSent ? (
+          <p className="text-center text-sm text-light-900 dark:text-dark-900">
+            <Trans>
+              Click on the link we've sent to {magicLinkRecipient} to sign in.
+            </Trans>
+          </p>
+        ) : (
+          <Auth
+            setIsMagicLinkSent={handleMagicLinkSent}
+            socialProviders={socialProviders}
+            isSignUp
+          />
+        )}
+      </AuthLayout>
+>>>>>>> upstream/main
     </>
   );
 }

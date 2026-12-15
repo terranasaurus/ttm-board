@@ -1,4 +1,4 @@
-import { render } from "@react-email/render";
+import { render } from "react-email";
 import nodemailer from "nodemailer";
 import { createLogger } from "@kan/logger";
 
@@ -8,11 +8,19 @@ import JoinWorkspaceTemplate from "./templates/join-workspace";
 import MagicLinkTemplate from "./templates/magic-link";
 import MentionTemplate from "./templates/mention";
 import ResetPasswordTemplate from "./templates/reset-password";
+import SignInCodeTemplate from "./templates/sign-in-code";
 
-type Templates = "MAGIC_LINK" | "JOIN_WORKSPACE" | "RESET_PASSWORD" | "MENTION";
+type Templates =
+  | "MAGIC_LINK"
+  | "SIGN_IN_CODE"
+  | "JOIN_WORKSPACE"
+  | "RESET_PASSWORD"
+  | "MENTION";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each template takes different props
 const emailTemplates: Record<Templates, React.ComponentType<any>> = {
   MAGIC_LINK: MagicLinkTemplate,
+  SIGN_IN_CODE: SignInCodeTemplate,
   JOIN_WORKSPACE: JoinWorkspaceTemplate,
   RESET_PASSWORD: ResetPasswordTemplate,
   MENTION: MentionTemplate,
@@ -24,13 +32,12 @@ const transporter = nodemailer.createTransport({
   secure:
     process.env.SMTP_SECURE === undefined
       ? true
-      : process.env.SMTP_SECURE?.toLowerCase() === "true",
+      : process.env.SMTP_SECURE.toLowerCase() === "true",
   tls: {
-    // do not fail on invalid certs
     rejectUnauthorized:
       process.env.SMTP_REJECT_UNAUTHORIZED === undefined
         ? true
-        : process.env.SMTP_REJECT_UNAUTHORIZED?.toLowerCase() === "true",
+        : process.env.SMTP_REJECT_UNAUTHORIZED.toLowerCase() === "true",
   },
   ...(process.env.SMTP_USER &&
     process.env.SMTP_PASSWORD && {

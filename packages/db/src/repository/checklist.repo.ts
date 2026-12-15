@@ -1,8 +1,31 @@
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { generateKeyBetween } from "fractional-indexing";
 
 import type { dbClient } from "@kan/db/client";
-import { checklistItems, checklists } from "@kan/db/schema";
+import { cards, checklistItems, checklists } from "@kan/db/schema";
 import { generateUID } from "@kan/shared/utils";
+
+import type { Slot } from "./position";
+import { appendPositions, neighbours } from "./position";
+
+const checklistSiblings = (cardId: number) => ({
+  table: checklists,
+  id: checklists.id,
+  position: checklists.position,
+  where: and(eq(checklists.cardId, cardId), isNull(checklists.deletedAt)),
+  parent: { table: cards, id: cards.id, value: cardId },
+});
+
+const itemSiblings = (checklistId: number) => ({
+  table: checklistItems,
+  id: checklistItems.id,
+  position: checklistItems.position,
+  where: and(
+    eq(checklistItems.checklistId, checklistId),
+    isNull(checklistItems.deletedAt),
+  ),
+  parent: { table: checklists, id: checklists.id, value: checklistId },
+});
 
 export const getCount = async (db: dbClient) => {
   const result = await db
@@ -29,14 +52,6 @@ export const create = async (
   },
 ) => {
   return db.transaction(async (tx) => {
-    const card = await tx.query.checklists.findFirst({
-      where: and(
-        eq(checklists.cardId, checklistInput.cardId),
-        isNull(checklists.deletedAt),
-      ),
-      orderBy: desc(checklists.index),
-    });
-
     const [result] = await tx
       .insert(checklists)
       .values({
@@ -44,7 +59,9 @@ export const create = async (
         name: checklistInput.name,
         createdBy: checklistInput.createdBy,
         cardId: checklistInput.cardId,
-        index: card ? card.index + 1 : 0,
+        position: generateKeyBetween(
+          ...(await neighbours(tx, checklistSiblings(checklistInput.cardId))),
+        ),
       })
       .returning({
         id: checklists.id,
@@ -66,14 +83,6 @@ export const createItem = async (
   },
 ) => {
   return db.transaction(async (tx) => {
-    const lastItem = await tx.query.checklistItems.findFirst({
-      where: and(
-        eq(checklistItems.checklistId, checklistItemInput.checklistId),
-        isNull(checklistItems.deletedAt),
-      ),
-      orderBy: desc(checklistItems.index),
-    });
-
     const [result] = await tx
       .insert(checklistItems)
       .values({
@@ -81,7 +90,12 @@ export const createItem = async (
         title: checklistItemInput.title,
         createdBy: checklistItemInput.createdBy,
         checklistId: checklistItemInput.checklistId,
-        index: lastItem ? lastItem.index + 1 : 0,
+        position: generateKeyBetween(
+          ...(await neighbours(
+            tx,
+            itemSiblings(checklistItemInput.checklistId),
+          )),
+        ),
         completed: checklistItemInput.completed ?? false,
       })
       .returning({
@@ -121,8 +135,19 @@ export const getChecklistByPublicId = async (
     },
   });
 
-  return checklist;
+  // Deleting a card leaves its checklists' deletedAt unset.
+  return checklist?.card.deletedAt ? undefined : checklist;
 };
+
+export const getItemsByChecklistId = (db: dbClient, checklistId: number) =>
+  db.query.checklistItems.findMany({
+    columns: { publicId: true, title: true, completed: true },
+    where: and(
+      eq(checklistItems.checklistId, checklistId),
+      isNull(checklistItems.deletedAt),
+    ),
+    orderBy: [asc(checklistItems.position), asc(checklistItems.id)],
+  });
 
 export const getChecklistItemByPublicIdWithChecklist = async (
   db: dbClient,
@@ -152,7 +177,7 @@ export const getChecklistItemByPublicIdWithChecklist = async (
     },
   });
 
-  return item;
+  return item?.checklist.card.deletedAt ? undefined : item;
 };
 
 export const updateItemById = async (
@@ -244,42 +269,24 @@ export const bulkCreate = async (
   if (checklistInput.length === 0) return [];
 
   return db.transaction(async (tx) => {
-    const byCard = groupByKey(checklistInput, "cardId");
+    const keys = await appendPositions(
+      tx,
+      checklistInput,
+      (row) => row.cardId,
+      checklistSiblings,
+    );
+    const allValuesToInsert = checklistInput.map(
+      ({ index: _index, ...item }, i) => ({
+        publicId: generateUID(),
+        ...item,
+        position: keys[i],
+      }),
+    );
 
-    const allValuesToInsert: {
-      publicId: string;
-      cardId: number;
-      name: string;
-      createdBy: string;
-      index: number;
-    }[] = [];
-
-    for (const [cardId, items] of byCard.entries()) {
-      const last = await tx.query.checklists.findFirst({
-        columns: { index: true },
-        where: and(eq(checklists.cardId, cardId), isNull(checklists.deletedAt)),
-        orderBy: [desc(checklists.index)],
-      });
-
-      let nextIndex = last ? last.index + 1 : 0;
-
-      const sorted = [...items].sort((a, b) => a.index - b.index);
-
-      for (const item of sorted) {
-        allValuesToInsert.push({
-          publicId: generateUID(),
-          ...item,
-          index: nextIndex++,
-        });
-      }
-    }
-
-    const inserted = await tx
+    return tx
       .insert(checklists)
       .values(allValuesToInsert)
       .returning({ id: checklists.id, publicId: checklists.publicId });
-
-    return inserted;
   });
 };
 
@@ -296,153 +303,66 @@ export const bulkCreateItems = async (
   if (checklistItemInput.length === 0) return [];
 
   return db.transaction(async (tx) => {
-    const byChecklist = groupByKey(checklistItemInput, "checklistId");
+    const keys = await appendPositions(
+      tx,
+      checklistItemInput,
+      (row) => row.checklistId,
+      itemSiblings,
+    );
+    const allValuesToInsert = checklistItemInput.map(
+      ({ index: _index, ...item }, i) => ({
+        publicId: generateUID(),
+        ...item,
+        position: keys[i],
+      }),
+    );
 
-    const allValuesToInsert: {
-      publicId: string;
-      checklistId: number;
-      title: string;
-      createdBy: string;
-      index: number;
-      completed: boolean;
-    }[] = [];
+    return tx.insert(checklistItems).values(allValuesToInsert).returning({
+      id: checklistItems.id,
+      publicId: checklistItems.publicId,
+      title: checklistItems.title,
+      completed: checklistItems.completed,
+    });
+  });
+};
 
-    for (const [checklistId, items] of byChecklist.entries()) {
-      const last = await tx.query.checklistItems.findFirst({
-        columns: { index: true },
-        where: and(
-          eq(checklistItems.checklistId, checklistId),
-          isNull(checklistItems.deletedAt),
+export const reorderItem = async (
+  db: dbClient,
+  args: { itemId: number; slot: Slot },
+) => {
+  return db.transaction(async (tx) => {
+    const item = await tx.query.checklistItems.findFirst({
+      columns: { checklistId: true },
+      where: and(
+        eq(checklistItems.id, args.itemId),
+        isNull(checklistItems.deletedAt),
+      ),
+    });
+
+    if (!item)
+      throw new Error(`Checklist item not found for ID ${args.itemId}`);
+
+    const [updated] = await tx
+      .update(checklistItems)
+      .set({
+        position: generateKeyBetween(
+          ...(await neighbours(
+            tx,
+            itemSiblings(item.checklistId),
+            args.slot,
+            args.itemId,
+          )),
         ),
-        orderBy: [desc(checklistItems.index)],
-      });
-
-      let nextIndex = last ? last.index + 1 : 0;
-
-      const sorted = [...items].sort((a, b) => a.index - b.index);
-
-      for (const item of sorted) {
-        allValuesToInsert.push({
-          publicId: generateUID(),
-          ...item,
-          index: nextIndex++,
-        });
-      }
-    }
-
-    const inserted = await tx
-      .insert(checklistItems)
-      .values(allValuesToInsert)
+      })
+      .where(eq(checklistItems.id, args.itemId))
       .returning({
-        id: checklistItems.id,
         publicId: checklistItems.publicId,
         title: checklistItems.title,
         completed: checklistItems.completed,
       });
 
-    return inserted;
-  });
-};
-
-const groupByKey = <T extends Record<string, unknown>>(
-  items: T[],
-  keyField: keyof T,
-): Map<number, T[]> => {
-  const grouped = new Map<number, T[]>();
-  for (const item of items) {
-    const key = item[keyField] as number;
-    const arr = grouped.get(key) ?? [];
-    arr.push(item);
-    grouped.set(key, arr);
-  }
-  return grouped;
-};
-
-export const reorderItem = async (
-  db: dbClient,
-  args: {
-    itemId: number;
-    newIndex: number;
-  },
-) => {
-  return db.transaction(async (tx) => {
-    const item = await tx.query.checklistItems.findFirst({
-      columns: {
-        id: true,
-        checklistId: true,
-      },
-      where: and(
-        eq(checklistItems.id, args.itemId),
-        isNull(checklistItems.deletedAt),
-      ),
-    });
-
-    if (!item) {
-      throw new Error(`Checklist item not found for ID ${args.itemId}`);
-    }
-
-    const siblings = await tx
-      .select({ id: checklistItems.id })
-      .from(checklistItems)
-      .where(
-        and(
-          eq(checklistItems.checklistId, item.checklistId),
-          isNull(checklistItems.deletedAt),
-        ),
-      )
-      .orderBy(checklistItems.index, checklistItems.id)
-      .for("update");
-
-    const currentPosition = siblings.findIndex((s) => s.id === item.id);
-
-    if (currentPosition === -1) {
-      throw new Error(`Checklist item not found for ID ${args.itemId}`);
-    }
-
-    const targetPosition = Math.min(
-      Math.max(args.newIndex, 0),
-      siblings.length - 1,
-    );
-
-    if (currentPosition !== targetPosition) {
-      await tx.execute(sql`
-        WITH ranked AS (
-          SELECT id, ROW_NUMBER() OVER (ORDER BY index, id) - 1 AS rank
-          FROM card_checklist_item
-          WHERE "checklistId" = ${item.checklistId} AND "deletedAt" IS NULL
-        )
-        UPDATE card_checklist_item t
-        SET index =
-          CASE
-            WHEN t.id = ${item.id} THEN ${targetPosition}
-            WHEN ${currentPosition} < ${targetPosition}
-              AND r.rank > ${currentPosition} AND r.rank <= ${targetPosition}
-              THEN r.rank - 1
-            WHEN ${currentPosition} > ${targetPosition}
-              AND r.rank >= ${targetPosition} AND r.rank < ${currentPosition}
-              THEN r.rank + 1
-            ELSE r.rank
-          END
-        FROM ranked r
-        WHERE t.id = r.id;
-      `);
-    }
-
-    const updated = await tx.query.checklistItems.findFirst({
-      columns: {
-        publicId: true,
-        title: true,
-        completed: true,
-      },
-      where: and(
-        eq(checklistItems.id, args.itemId),
-        isNull(checklistItems.deletedAt),
-      ),
-    });
-
-    if (!updated) {
+    if (!updated)
       throw new Error(`Failed to update checklist item with ID ${args.itemId}`);
-    }
 
     return updated;
   });

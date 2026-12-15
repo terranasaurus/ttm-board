@@ -18,7 +18,6 @@ interface CardListProps {
   canEditCard: boolean;
   freezeHeight: boolean;
   getCardHref: (cardPublicId: string) => string;
-  onContextMenu: (event: React.MouseEvent, cardPublicId: string) => void;
 }
 
 export default function CardList({
@@ -28,7 +27,6 @@ export default function CardList({
   canEditCard,
   freezeHeight,
   getCardHref,
-  onContextMenu,
 }: CardListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -78,7 +76,7 @@ export default function CardList({
           setMinHeightPx(0);
         }
       }}
-      className="scrollbar-track-rounded-[4px] scrollbar-thumb-rounded-[4px] scrollbar-w-[8px] z-10 max-h-[calc(100dvh-225px)] min-h-[2rem] overflow-y-auto overflow-x-hidden pb-[calc(0.75rem+env(safe-area-inset-bottom))] pr-1 scrollbar dark:scrollbar-track-dark-100 dark:scrollbar-thumb-dark-600"
+      className="scrollbar-track-rounded-[4px] scrollbar-thumb-rounded-[4px] scrollbar-w-[8px] z-10 -mt-0.5 -ml-1 scrollbar max-h-[calc(100dvh-225px)] min-h-8 overflow-x-hidden overflow-y-auto pt-0.5 pr-1 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-1 dark:scrollbar-thumb-dark-600 dark:scrollbar-track-dark-100"
     >
       <div ref={contentRef}>
         <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
@@ -90,7 +88,6 @@ export default function CardList({
               cardPrefix={cardPrefix}
               cardHref={getCardHref(card.publicId)}
               canEditCard={canEditCard}
-              onContextMenu={onContextMenu}
             />
           ))}
         </SortableContext>

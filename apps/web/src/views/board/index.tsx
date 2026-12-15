@@ -22,9 +22,9 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { t } from "@lingui/core/macro";
-import { keepPreviousData } from "@tanstack/react-query";
-import { env } from "next-runtime-env";
+import { keepPreviousData, useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useForm } from "react-hook-form";
 import {
   HiOutlinePlusSmall,
@@ -32,13 +32,17 @@ import {
   HiOutlineSquare3Stack3D,
 } from "react-icons/hi2";
 
-import type { UpdateBoardInput } from "@kan/api/types";
-import { useUpdateList } from "@kan/api-client/hooks";
+import {
+  useGetBoard,
+  useUpdateBoard,
+  useUpdateList,
+} from "@kan/api-client/hooks";
+import { env } from "@kan/shared/env";
 
-import type { CardContextMenuAction } from "./components/CardContextMenu";
 import type { BoardView } from "./components/ViewToggle";
 import type { DragData } from "./dnd/types";
 import type { BoardCard, BoardList } from "./types";
+import type { UpdateCardInput } from "~/utils/cardMutations";
 import Button from "~/components/Button";
 import { DeleteLabelConfirmation } from "~/components/DeleteLabelConfirmation";
 import { LabelForm } from "~/components/LabelForm";
@@ -48,24 +52,26 @@ import { PageHead } from "~/components/PageHead";
 import PatternedBackground from "~/components/PatternedBackground";
 import { Tooltip } from "~/components/Tooltip";
 import { EditYouTubeModal } from "~/components/YouTubeEmbed/EditYouTubeModal";
+import { useBoardEvents } from "~/hooks/useBoardEvents";
 import { useDragToScroll } from "~/hooks/useDragToScroll";
 import { usePermissions } from "~/hooks/usePermissions";
 import { useScrollRestore } from "~/hooks/useScrollRestore";
+import { useTrialEligible } from "~/hooks/useTrialEligible";
 import { useKeyboardShortcut } from "~/providers/keyboard-shortcuts";
 import { useModal } from "~/providers/modal";
 import { usePopup } from "~/providers/popup";
 import { useWorkspace } from "~/providers/workspace";
-import { api } from "~/utils/api";
+import { getApiErrorStatus } from "~/utils/apiError";
+import { useBoardCache } from "~/utils/boardCache";
+import { updateCardFromInput } from "~/utils/cardMutations";
 import { formatToArray, isPlaceholderPublicId } from "~/utils/helpers";
+import { BoardLabelsModal } from "~/views/boards/components/BoardLabels";
 import { DeleteCardConfirmation } from "~/views/card/components/DeleteCardConfirmation";
+import { findCardInList } from "./boardUpdates";
 import BoardDropdown from "./components/BoardDropdown";
 import CalendarView from "./components/CalendarView";
-import { CardContextDueDateModal } from "./components/CardContextDueDateModal";
-import { CardContextDuplicateModal } from "./components/CardContextDuplicateModal";
-import { CardContextLabelsModal } from "./components/CardContextLabelsModal";
-import { CardContextMembersModal } from "./components/CardContextMembersModal";
 import { CardContextMenu } from "./components/CardContextMenu";
-import { CardContextMoveListModal } from "./components/CardContextMoveListModal";
+import { CardDueDateModal } from "./components/CardDueDateModal";
 import CardList from "./components/CardList";
 import CardPreview from "./components/CardPreview";
 import { DeleteBoardConfirmation } from "./components/DeleteBoardConfirmation";
@@ -80,6 +86,13 @@ import { UpdateBoardSlugForm } from "./components/UpdateBoardSlugForm";
 import ViewToggle from "./components/ViewToggle";
 import VisibilityButton from "./components/VisibilityButton";
 import { createBoardCollisionDetection } from "./dnd/collision";
+import { selectResolvedBoard } from "./resolveBoard";
+import { useCardQuickActions } from "./useCardQuickActions";
+
+interface UpdateBoardInput {
+  boardPublicId: string;
+  name: string;
+}
 
 type PublicListId = string;
 
@@ -92,22 +105,22 @@ function getEventData(
 export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
   const params = useParams() as { boardId: string | string[] } | null;
   const router = useRouter();
-  const utils = api.useUtils();
+  const boardCache = useBoardCache();
   const { showPopup } = usePopup();
   const { workspace, selectWorkspaceById } = useWorkspace();
-  const { openModal, modalContentType, entityId, isOpen, setModalState } =
-    useModal();
+  const {
+    openModal,
+    modalContentType,
+    entityId,
+    isOpen,
+    modalStates,
+    clearModalState,
+  } = useModal();
   const [selectedPublicListId, setSelectedPublicListId] =
     useState<PublicListId>("");
   const [newCardInitialDueDate, setNewCardInitialDueDate] =
     useState<Date | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
-
-  const [contextMenu, setContextMenu] = useState<{
-    x: number;
-    y: number;
-    cardPublicId: string;
-  } | null>(null);
 
   const { ref: scrollRef, onMouseDown } = useDragToScroll({
     enabled: true,
@@ -131,6 +144,14 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
     ? `?returnUrl=${encodeURIComponent(router.asPath)}`
     : "";
 
+  const openNewListForm = useCallback(
+    (publicBoardId: string) => {
+      openModal("NEW_LIST");
+      setSelectedPublicListId(publicBoardId);
+    },
+    [openModal],
+  );
+
   const createListShortcut = useMemo(
     () => ({
       type: "PRESS" as const,
@@ -139,13 +160,13 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
       description: t`Create new list`,
       group: "ACTIONS" as const,
     }),
-    [boardId, canCreateList],
+    [boardId, canCreateList, openNewListForm],
   );
 
   const { tooltipContent: createListShortcutTooltipContent } =
     useKeyboardShortcut(createListShortcut);
 
-  const updateBoard = api.board.update.useMutation();
+  const updateBoard = useUpdateBoard();
 
   const { register, handleSubmit, setValue } = useForm<UpdateBoardInput>({
     values: {
@@ -157,7 +178,7 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
   const onSubmit = (values: UpdateBoardInput) => {
     updateBoard.mutate({
       boardPublicId: values.boardPublicId,
-      name: values.name,
+      data: { name: values.name },
     });
   };
 
@@ -182,6 +203,11 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
 
   const view: BoardView = isTemplate ? "board" : requestedView;
 
+  const trialEligible = useTrialEligible(
+    workspace.publicId,
+    view === "calendar" && isFreeCloudPlan,
+  );
+
   const handleViewChange = (nextView: BoardView) => {
     const nextQuery = { ...router.query };
     if (nextView === "calendar") {
@@ -204,25 +230,26 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
     type: boardType,
     cardView: "summary" as const,
   };
+  const { boardPublicId: _boardPublicId, ...boardQueryParams } = queryParams;
 
   const {
     data: boardData,
     isSuccess,
     isLoading: isQueryLoading,
     error,
-  } = api.board.byId.useQuery(queryParams, {
-    enabled: !!boardId,
-    placeholderData: keepPreviousData,
+  } = useGetBoard(queryParams.boardPublicId, boardQueryParams, {
+    query: {
+      enabled: !!boardId,
+      placeholderData: keepPreviousData,
+      retry: false,
+      select: selectResolvedBoard,
+    },
   });
 
-  // Redirect to 404 if board doesn't exist
   useEffect(() => {
     if (router.isReady && boardId && !isQueryLoading) {
-      if (
-        error?.data?.code === "NOT_FOUND" ||
-        (!boardData && !isQueryLoading)
-      ) {
-        router.replace("/404");
+      if (getApiErrorStatus(error) === 404 || !boardData) {
+        void router.replace("/404");
       }
     }
   }, [router, boardId, isQueryLoading, error, boardData]);
@@ -233,7 +260,7 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
   }, [boardWorkspacePublicId, selectWorkspaceById]);
 
   const refetchBoard = async () => {
-    if (boardId) await utils.board.byId.refetch(queryParams);
+    if (boardId) await boardCache.refetch(queryParams.boardPublicId);
   };
 
   useEffect(() => {
@@ -254,39 +281,32 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
   const updateListMutation = useUpdateList({
     mutation: {
       onMutate: async (args) => {
-        await utils.board.byId.cancel();
+        await boardCache.cancel();
 
-        const currentState = utils.board.byId.getData(queryParams);
+        const currentState = boardCache.getData(queryParams);
 
-        utils.board.byId.setData(queryParams, (oldBoard) => {
+        boardCache.setData(queryParams, (oldBoard) => {
           if (!oldBoard) return oldBoard;
 
-          const updatedLists = Array.from(oldBoard.lists);
-
-          const sourceList = updatedLists.find(
+          const moved = oldBoard.lists.find(
             (list) => list.publicId === args.listPublicId,
           );
+          const { afterListPublicId, beforeListPublicId } = args.data;
+          const lists = oldBoard.lists.filter((list) => list !== moved);
+          const anchor = lists.findIndex(
+            (list) =>
+              list.publicId === (afterListPublicId ?? beforeListPublicId),
+          );
+          if (!moved || anchor === -1) return oldBoard;
 
-          const currentIndex = sourceList?.index;
-
-          if (currentIndex === undefined) return oldBoard;
-
-          const removedList = updatedLists.splice(currentIndex, 1)[0];
-
-          if (removedList && args.data.index !== undefined) {
-            updatedLists.splice(args.data.index, 0, removedList);
-
-            return {
-              ...oldBoard,
-              lists: updatedLists,
-            };
-          }
+          lists.splice(afterListPublicId ? anchor + 1 : anchor, 0, moved);
+          return { ...oldBoard, lists };
         });
 
         return { previousState: currentState };
       },
       onError: (_error, _newList, context) => {
-        utils.board.byId.setData(queryParams, context?.previousState);
+        boardCache.setData(queryParams, context?.previousState);
         showPopup({
           header: t`Unable to update list`,
           message: t`Please try again later, or contact customer support.`,
@@ -294,56 +314,64 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
         });
       },
       onSettled: async () => {
-        await utils.board.byId.invalidate(queryParams);
+        await boardCache.invalidate(queryParams.boardPublicId);
       },
     },
   });
 
-  const updateCardMutation = api.card.update.useMutation({
+  const updateCardMutation = useMutation({
+    mutationFn: ({
+      fallbackBeforeCardPublicId,
+      ...args
+    }: UpdateCardInput & { fallbackBeforeCardPublicId?: string }) =>
+      updateCardFromInput(args).catch((error: unknown) => {
+        // The anchor card may have moved since this board loaded.
+        if (!fallbackBeforeCardPublicId || getApiErrorStatus(error) !== 400)
+          throw error;
+        const { afterCardPublicId: _after, ...rest } = args;
+        return updateCardFromInput({
+          ...rest,
+          beforeCardPublicId: fallbackBeforeCardPublicId,
+        });
+      }),
     onMutate: async (args) => {
-      await utils.board.byId.cancel();
+      await boardCache.cancel();
 
-      const currentState = utils.board.byId.getData(queryParams);
+      const currentState = boardCache.getData(queryParams);
 
-      utils.board.byId.setData(queryParams, (oldBoard) => {
+      boardCache.setData(queryParams, (oldBoard) => {
         if (!oldBoard) return oldBoard;
 
-        const updatedLists = Array.from(oldBoard.lists);
-
-        const sourceList = updatedLists.find((list) =>
-          list.cards.some((card) => card.publicId === args.cardPublicId),
-        );
-        const destinationList = updatedLists.find(
+        const card = oldBoard.lists
+          .flatMap((list) => list.cards)
+          .find((card) => card.publicId === args.cardPublicId);
+        const lists = oldBoard.lists.map((list) => ({
+          ...list,
+          cards: list.cards.filter((c) => c.publicId !== args.cardPublicId),
+        }));
+        const destination = lists.find(
           (list) => list.publicId === args.listPublicId,
         );
 
-        const cardToMove = sourceList?.cards.find(
-          (card) => card.publicId === args.cardPublicId,
+        if (!card || !destination) return oldBoard;
+
+        const anchor = args.afterCardPublicId ?? args.beforeCardPublicId;
+        const anchorIndex = destination.cards.findIndex(
+          (c) => c.publicId === anchor,
         );
+        const destIndex =
+          anchorIndex >= 0
+            ? anchorIndex + (args.afterCardPublicId ? 1 : 0)
+            : (args.index ?? destination.cards.length);
+        destination.cards.splice(destIndex, 0, card);
 
-        if (!cardToMove) return oldBoard;
-
-        const removedCard = sourceList?.cards.splice(cardToMove.index, 1)[0];
-
-        if (
-          sourceList &&
-          destinationList &&
-          removedCard &&
-          args.index !== undefined
-        ) {
-          destinationList.cards.splice(args.index, 0, removedCard);
-
-          return {
-            ...oldBoard,
-            lists: updatedLists,
-          };
-        }
+        return { ...oldBoard, lists };
       });
 
       return { previousState: currentState };
     },
     onError: (_error, _newList, context) => {
-      utils.board.byId.setData(queryParams, context?.previousState);
+      boardCache.setData(queryParams, context?.previousState);
       showPopup({
         header: t`Unable to update card`,
         message: t`Please try again later, or contact customer support.`,
@@ -351,57 +379,37 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
       });
     },
     onSettled: async () => {
-      await utils.board.byId.invalidate(queryParams);
+      await boardCache.invalidate(queryParams.boardPublicId);
     },
   });
 
-  const updateCardDueDateMutation = api.card.update.useMutation({
-    onMutate: async (args) => {
-      await utils.board.byId.cancel();
+  const quickActions = useCardQuickActions(queryParams);
+  useBoardEvents(boardId ?? undefined);
 
-      const currentState = utils.board.byId.getData(queryParams);
-
-      utils.board.byId.setData(queryParams, (oldBoard) => {
-        if (!oldBoard) return oldBoard;
-
-        return {
-          ...oldBoard,
-          lists: oldBoard.lists.map((list) => ({
-            ...list,
-            cards: list.cards.map((card) =>
-              card.publicId === args.cardPublicId
-                ? { ...card, dueDate: args.dueDate ?? null }
-                : card,
-            ),
-          })),
-        };
-      });
-
-      return { previousState: currentState };
-    },
-    onError: (_error, _args, context) => {
-      utils.board.byId.setData(queryParams, context?.previousState);
-      showPopup({
-        header: t`Unable to update due date`,
-        message: t`Please try again later, or contact customer support.`,
-        icon: "error",
-      });
-    },
-    onSettled: async () => {
-      await utils.board.byId.invalidate(queryParams);
-    },
-  });
-
+  // A label created from a card's menu is added to that card.
+  const newLabelCardId = useRef<string | null>(null);
+  const { setLabel } = quickActions;
   useEffect(() => {
-    if (isSuccess && boardData) {
-      setValue("name", boardData.name || "");
+    const labelPublicId = modalStates.NEW_LABEL_CREATED as string | undefined;
+    if (labelPublicId && newLabelCardId.current) {
+      setLabel.mutate({
+        cardPublicId: newLabelCardId.current,
+        labelPublicId,
+        on: true,
+      });
+      clearModalState("NEW_LABEL_CREATED");
     }
-  }, [isSuccess, boardData, setValue]);
+    if (!isOpen) newLabelCardId.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalStates.NEW_LABEL_CREATED, isOpen]);
 
-  const openNewListForm = (publicBoardId: string) => {
-    openModal("NEW_LIST");
-    setSelectedPublicListId(publicBoardId);
-  };
+  const boardName = boardData?.name;
+  useEffect(() => {
+    if (isSuccess) {
+      setValue("name", boardName || "");
+    }
+    // Only when the name changes, so a refetch doesn't undo one being typed.
+  }, [isSuccess, boardName, setValue]);
 
   const openNewCardForDate = (date: Date) => {
     const targetListPublicId = boardData?.lists[0]?.publicId;
@@ -421,54 +429,13 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
       onSettled();
       return;
     }
-    updateCardDueDateMutation.mutate({ cardPublicId, dueDate }, { onSettled });
+    quickActions.setDueDate.mutate({ cardPublicId, dueDate }, { onSettled });
   };
 
-  const handleCardContextMenuAction = (action: CardContextMenuAction) => {
-    const cardPublicId = contextMenu?.cardPublicId;
-    if (!cardPublicId) return;
-    setContextMenu(null);
-    if (action === "copyLink") {
-      const path = isTemplate
-        ? `/templates/${boardId}/cards/${cardPublicId}`
-        : `/cards/${cardPublicId}`;
-      const url = `${typeof window !== "undefined" ? window.location.origin : ""}${path}`;
-      void navigator.clipboard.writeText(url).then(
-        () => {
-          showPopup({
-            header: t`Link copied`,
-            icon: "success",
-            message: t`Card URL copied to clipboard`,
-          });
-        },
-        () => {
-          showPopup({
-            header: t`Unable to copy link`,
-            icon: "error",
-            message: t`Please try again.`,
-          });
-        },
-      );
-      return;
-    }
-    if (action === "duplicate") {
-      openModal("CARD_CONTEXT_DUPLICATE", cardPublicId);
-      return;
-    }
-    if (action === "delete") {
-      openModal("DELETE_CARD", cardPublicId);
-      return;
-    }
-    const modalType =
-      action === "members"
-        ? "CARD_CONTEXT_MEMBERS"
-        : action === "move"
-          ? "CARD_CONTEXT_MOVE_LIST"
-          : action === "labels"
-            ? "CARD_CONTEXT_LABELS"
-            : "CARD_CONTEXT_DUE_DATE";
-    openModal(modalType, cardPublicId);
-  };
+  const getCardHref = (cardPublicId: string) =>
+    isTemplate
+      ? `/templates/${boardId}/cards/${cardPublicId}${cardReturnQuery}`
+      : `/cards/${cardPublicId}${cardReturnQuery}`;
 
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [activeWidth, setActiveWidth] = useState<number | null>(null);
@@ -621,10 +588,18 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
       );
       if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
 
-      setDragListOrder(arrayMove(currentLists, oldIndex, newIndex));
+      const newOrder = arrayMove(currentLists, oldIndex, newIndex);
+      setDragListOrder(newOrder);
+      const after = newOrder[newIndex - 1]?.publicId;
+      const before = newOrder[newIndex + 1]?.publicId;
 
       updateListMutation.mutate(
-        { listPublicId: activeIdStr, data: { index: newIndex } },
+        {
+          listPublicId: activeIdStr,
+          data: after
+            ? { afterListPublicId: after }
+            : { beforeListPublicId: before },
+        },
         { onSettled: () => setDragListOrder(null) },
       );
       return;
@@ -667,10 +642,15 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
         ...finalLists,
         [destListPublicId]: arrayMove(destCards, activeIndex, overIndex),
       };
-      const finalIndex =
-        finalPreview[destListPublicId]?.findIndex(
-          (card) => card.publicId === active.id,
-        ) ?? overIndex;
+      const finalOrder = (finalPreview[destListPublicId] ?? []).filter(
+        (card) =>
+          card.publicId === active.id || !isPlaceholderPublicId(card.publicId),
+      );
+      const finalIndex = finalOrder.findIndex(
+        (card) => card.publicId === active.id,
+      );
+      const afterCardPublicId = finalOrder[finalIndex - 1]?.publicId;
+      const beforeCardPublicId = finalOrder[finalIndex + 1]?.publicId;
 
       setDragCardsByList(finalPreview);
 
@@ -678,7 +658,12 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
         {
           cardPublicId: activeIdStr,
           listPublicId: destListPublicId,
-          index: finalIndex,
+          ...(afterCardPublicId
+            ? {
+                afterCardPublicId,
+                fallbackBeforeCardPublicId: beforeCardPublicId,
+              }
+            : beforeCardPublicId && { beforeCardPublicId }),
         },
         { onSettled: () => setDragCardsByList(null) },
       );
@@ -775,6 +760,13 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
           />
         </Modal>
 
+        {!isTemplate && boardId && (
+          <BoardLabelsModal
+            boardPublicId={boardId}
+            archived={boardData?.isArchived ?? false}
+          />
+        )}
+
         <Modal
           modalSize="sm"
           isVisible={isOpen && modalContentType === "UPDATE_BOARD_SLUG"}
@@ -799,7 +791,7 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
           isVisible={isOpen && modalContentType === "CREATE_TEMPLATE"}
         >
           <NewTemplateForm
-            workspacePublicId={workspace.publicId ?? ""}
+            workspacePublicId={workspace.publicId}
             sourceBoardPublicId={boardId ?? ""}
             sourceBoardName={boardData?.name ?? ""}
           />
@@ -814,33 +806,20 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
 
         <Modal
           modalSize="sm"
-          isVisible={isOpen && modalContentType === "CARD_CONTEXT_MEMBERS"}
+          isVisible={isOpen && modalContentType === "CARD_DUE_DATE"}
         >
-          <CardContextMembersModal />
-        </Modal>
-        <Modal
-          modalSize="sm"
-          isVisible={isOpen && modalContentType === "CARD_CONTEXT_MOVE_LIST"}
-        >
-          <CardContextMoveListModal />
-        </Modal>
-        <Modal
-          modalSize="sm"
-          isVisible={isOpen && modalContentType === "CARD_CONTEXT_LABELS"}
-        >
-          <CardContextLabelsModal />
-        </Modal>
-        <Modal
-          modalSize="sm"
-          isVisible={isOpen && modalContentType === "CARD_CONTEXT_DUE_DATE"}
-        >
-          <CardContextDueDateModal />
-        </Modal>
-        <Modal
-          modalSize="md"
-          isVisible={isOpen && modalContentType === "CARD_CONTEXT_DUPLICATE"}
-        >
-          <CardContextDuplicateModal lists={boardData?.lists ?? []} />
+          <CardDueDateModal
+            dueDate={
+              boardData && findCardInList(boardData, entityId)?.card.dueDate
+            }
+            weekStartsOn={workspace.weekStartDay}
+            onSelect={(dueDate) =>
+              quickActions.setDueDate.mutate({
+                cardPublicId: entityId,
+                dueDate,
+              })
+            }
+          />
         </Modal>
         <Modal
           modalSize="sm"
@@ -849,6 +828,7 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
           <DeleteCardConfirmation
             cardPublicId={entityId}
             boardPublicId={boardId ?? ""}
+            returnUrl={router.asPath}
           />
         </Modal>
       </>
@@ -858,20 +838,20 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
   return (
     <>
       <PageHead
-        title={`${boardData?.name ?? (isTemplate ? t`Template` : t`Board`)} | ${workspace.name ?? t`Workspace`}`}
+        title={`${boardData?.name ?? (isTemplate ? t`Template` : t`Board`)} | ${workspace.name}`}
       />
       <div className="relative flex h-full flex-col">
         <PatternedBackground />
         <div className="z-10 flex w-full flex-col justify-between p-6 md:flex-row md:p-8">
           {isLoading && !boardData && (
-            <div className="flex space-x-2">
-              <div className="h-[2.3rem] w-[150px] animate-pulse rounded-[5px] bg-light-200 dark:bg-dark-100" />
+            <div className="flex h-[2.3rem] items-center">
+              <div className="h-4 w-32 animate-pulse rounded bg-light-300 dark:bg-dark-300" />
             </div>
           )}
           {boardData && (
             <form
               onSubmit={handleSubmit(onSubmit)}
-              className="order-2 focus-visible:outline-none md:order-1"
+              className="order-2 focus-visible:outline-hidden md:order-1"
             >
               <input
                 id="name"
@@ -880,18 +860,18 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
                 {...register("name")}
                 onBlur={canEditBoard ? handleSubmit(onSubmit) : undefined}
                 readOnly={!canEditBoard}
-                className="block border-0 bg-transparent p-0 py-0 font-bold leading-[2.3rem] tracking-tight text-neutral-900 focus:ring-0 focus-visible:outline-none disabled:cursor-not-allowed dark:text-dark-1000 sm:text-[1.2rem]"
+                className="block border-0 bg-transparent p-0 py-0 leading-[2.3rem] font-bold tracking-tight text-neutral-900 focus:ring-0 focus-visible:outline-hidden disabled:cursor-not-allowed sm:text-base dark:text-dark-1000"
               />
             </form>
           )}
           {!boardData && !isLoading && (
-            <p className="order-2 block p-0 py-0 font-bold leading-[2.3rem] tracking-tight text-neutral-900 dark:text-dark-1000 sm:text-[1.2rem] md:order-1">
+            <p className="order-2 block p-0 py-0 leading-[2.3rem] font-bold tracking-tight text-neutral-900 sm:text-base md:order-1 dark:text-dark-1000">
               {t`${isTemplate ? "Template" : "Board"} not found`}
             </p>
           )}
           <div className="order-1 mb-4 flex items-center justify-end space-x-1.5 sm:space-x-2 md:order-2 md:mb-0">
             {isTemplate && (
-              <div className="inline-flex cursor-default items-center justify-center whitespace-nowrap rounded-md border-[1px] border-light-300 bg-light-50 px-3 py-2 text-sm font-semibold text-light-950 shadow-sm dark:border-dark-300 dark:bg-dark-50 dark:text-dark-950">
+              <div className="inline-flex cursor-default items-center justify-center rounded-md border border-light-300 bg-light-50 px-3 py-2 text-xs font-semibold whitespace-nowrap text-light-950 shadow-xs dark:border-dark-300 dark:bg-dark-50 dark:text-dark-950">
                 <span className="mr-2">
                   <HiOutlineRectangleStack />
                 </span>
@@ -916,6 +896,9 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
                       members={boardData.workspace.members.filter(
                         (member) => member.user !== null,
                       )}
+                      assignedMemberPublicIds={
+                        new Set(boardData.assignedMemberPublicIds)
+                      }
                       lists={boardData.allLists}
                       isLoading={!boardData}
                     />
@@ -931,13 +914,14 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
               }
             >
               <Button
+                size="sm"
                 onClick={() => {
                   if (boardId && canCreateList) openNewListForm(boardId);
                 }}
                 disabled={!boardData || !canCreateList}
               >
                 <span className="flex items-center gap-2">
-                  <HiOutlinePlusSmall className="h-5 w-5" aria-hidden="true" />
+                  <HiOutlinePlusSmall className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">{t`New list`}</span>
                 </span>
               </Button>
@@ -956,145 +940,158 @@ export default function BoardPage({ isTemplate }: { isTemplate?: boolean }) {
           </div>
         </div>
 
-        {view === "calendar" ? (
-          boardData && (
-            <CalendarView
-              lists={boardData.lists}
-              cardPrefix={boardData.workspace.cardPrefix}
-              weekStartsOn={workspace.weekStartDay}
-              isTemplate={!!isTemplate}
-              boardId={boardId ?? ""}
-              canEditCard={canEditCard}
-              canCreateCard={canCreateCard}
-              cardReturnQuery={cardReturnQuery}
-              isLocked={isFreeCloudPlan}
-              upgradeUrl={upgradeUrl}
-              onDateClick={openNewCardForDate}
-              onCardDrop={handleCalendarCardDrop}
-            />
-          )
-        ) : (
-          <div
-            ref={scrollRef}
-            onMouseDown={onMouseDown}
-            className={`scrollbar-w-none scrollbar-track-rounded-[4px] scrollbar-thumb-rounded-[4px] scrollbar-h-[8px] z-0 flex-1 snap-x snap-mandatory scroll-pl-[10px] overflow-y-hidden overflow-x-scroll overscroll-contain scrollbar scrollbar-track-light-200 scrollbar-thumb-light-400 dark:scrollbar-track-dark-100 dark:scrollbar-thumb-dark-300 md:snap-none`}
-          >
-            {isLoading ? (
-              <div className="ml-[2rem] flex">
-                <div className="0 mr-5 h-[500px] w-[18rem] animate-pulse rounded-md bg-light-200 dark:bg-dark-100" />
-                <div className="0 mr-5 h-[275px] w-[18rem] animate-pulse rounded-md bg-light-200 dark:bg-dark-100" />
-                <div className="0 mr-5 h-[375px] w-[18rem] animate-pulse rounded-md bg-light-200 dark:bg-dark-100" />
-              </div>
-            ) : boardData ? (
-              <>
-                {boardData.lists.length === 0 ? (
-                  <div className="z-10 flex h-full w-full flex-col items-center justify-center space-y-8 pb-[150px]">
-                    <div className="flex flex-col items-center">
-                      <HiOutlineSquare3Stack3D className="h-10 w-10 text-light-800 dark:text-dark-800" />
-                      <p className="mb-2 mt-4 text-[14px] font-bold text-light-1000 dark:text-dark-950">
-                        {t`No lists`}
-                      </p>
-                      <p className="text-[14px] text-light-900 dark:text-dark-900">
-                        {canCreateList
-                          ? t`Get started by creating a new list`
-                          : t`No lists have been created yet`}
-                      </p>
-                    </div>
-                    <Tooltip
-                      content={
-                        !canCreateList
-                          ? t`You don't have permission`
-                          : undefined
-                      }
-                    >
-                      <Button
-                        onClick={() => {
-                          if (boardId && canCreateList)
-                            openNewListForm(boardId);
-                        }}
-                        disabled={!canCreateList}
-                      >
-                        {t`Create new list`}
-                      </Button>
-                    </Tooltip>
-                  </div>
-                ) : (
-                  <DndContext
-                    sensors={sensors}
-                    collisionDetection={collisionDetectionStrategy}
-                    autoScroll={{ canScroll }}
-                    onDragStart={handleDragStart}
-                    onDragOver={handleDragOver}
-                    onDragEnd={handleDragEnd}
-                  >
-                    <SortableContext
-                      items={listIds}
-                      strategy={horizontalListSortingStrategy}
-                    >
-                      <div className="flex w-max">
-                        <div className="min-w-[10px] md:min-w-[2rem]" />
-                        {lists.map((list) => (
-                          <List
-                            key={`list.${list.publicId}`}
-                            list={list}
-                            setSelectedPublicListId={(publicListId) => {
-                              setNewCardInitialDueDate(null);
-                              setSelectedPublicListId(publicListId);
-                            }}
-                          >
-                            <CardList
-                              listPublicId={list.publicId}
-                              cards={cardsByList[list.publicId] ?? list.cards}
-                              cardPrefix={boardData.workspace.cardPrefix}
-                              canEditCard={!!canEditCard}
-                              freezeHeight={dragCardsByList !== null}
-                              getCardHref={(cardPublicId) =>
-                                isTemplate
-                                  ? `/templates/${boardId}/cards/${cardPublicId}${cardReturnQuery}`
-                                  : `/cards/${cardPublicId}${cardReturnQuery}`
-                              }
-                              onContextMenu={(e, cardPublicId) => {
-                                setContextMenu({
-                                  x: e.clientX,
-                                  y: e.clientY,
-                                  cardPublicId,
-                                });
-                              }}
-                            />
-                          </List>
-                        ))}
-                        <div className="min-w-[calc(100vw-18rem)] md:min-w-[0.75rem]" />
+        <CardContextMenu
+          board={boardData}
+          actions={quickActions}
+          getCardHref={getCardHref}
+          isTemplate={!!isTemplate}
+          weekStartsOn={workspace.weekStartDay}
+          onCreateLabel={(cardPublicId) => {
+            newLabelCardId.current = cardPublicId;
+            openModal("NEW_LABEL");
+          }}
+          onMoved={
+            view === "calendar"
+              ? (listName) =>
+                  showPopup({
+                    header: t`Card moved`,
+                    message: t`The card is now in ${listName}.`,
+                    icon: "success",
+                  })
+              : undefined
+          }
+        >
+          {view === "calendar" ? (
+            boardData && (
+              <CalendarView
+                lists={boardData.lists}
+                cardPrefix={boardData.workspace.cardPrefix}
+                weekStartsOn={workspace.weekStartDay}
+                isTemplate={!!isTemplate}
+                boardId={boardId ?? ""}
+                canEditCard={canEditCard}
+                canCreateCard={canCreateCard}
+                cardReturnQuery={cardReturnQuery}
+                isLocked={isFreeCloudPlan}
+                trialEligible={trialEligible}
+                upgradeUrl={upgradeUrl}
+                onDateClick={openNewCardForDate}
+                onCardDrop={handleCalendarCardDrop}
+              />
+            )
+          ) : (
+            <div
+              ref={scrollRef}
+              onMouseDown={onMouseDown}
+              className={`scrollbar-w-none scrollbar-track-rounded-[4px] scrollbar-thumb-rounded-[4px] scrollbar-h-[8px] z-0 scrollbar flex-1 snap-x snap-mandatory scroll-pl-[10px] scrollbar-thumb-light-400 scrollbar-track-light-200 overflow-x-scroll overflow-y-hidden overscroll-contain md:snap-none dark:scrollbar-thumb-dark-300 dark:scrollbar-track-dark-100`}
+            >
+              {isLoading ? (
+                <div className="ml-8 flex">
+                  <div className="0 mr-5 h-[500px] w-[18rem] animate-pulse rounded-md bg-light-200 dark:bg-dark-100" />
+                  <div className="0 mr-5 h-[275px] w-[18rem] animate-pulse rounded-md bg-light-200 dark:bg-dark-100" />
+                  <div className="0 mr-5 h-[375px] w-[18rem] animate-pulse rounded-md bg-light-200 dark:bg-dark-100" />
+                </div>
+              ) : boardData ? (
+                <>
+                  {boardData.lists.length === 0 ? (
+                    <div className="z-10 flex h-full w-full flex-col items-center justify-center space-y-8 pb-[150px]">
+                      <div className="flex flex-col items-center">
+                        <HiOutlineSquare3Stack3D className="h-10 w-10 text-light-800 dark:text-dark-800" />
+                        <p className="mt-4 mb-2 text-[14px] font-bold text-light-1000 dark:text-dark-950">
+                          {t`No lists`}
+                        </p>
+                        <p className="text-[14px] text-light-900 dark:text-dark-900">
+                          {canCreateList
+                            ? t`Get started by creating a new list`
+                            : t`No lists have been created yet`}
+                        </p>
                       </div>
-                    </SortableContext>
-                    <DragOverlay dropAnimation={activeCard ? undefined : null}>
-                      {activeCard ? (
-                        <div
-                          style={
-                            activeWidth ? { width: activeWidth } : undefined
-                          }
+                      <Tooltip
+                        content={
+                          !canCreateList
+                            ? t`You don't have permission`
+                            : undefined
+                        }
+                      >
+                        <Button
+                          onClick={() => {
+                            if (boardId && canCreateList)
+                              openNewListForm(boardId);
+                          }}
+                          disabled={!canCreateList}
                         >
-                          <CardPreview
-                            card={activeCard}
-                            cardPrefix={boardData.workspace.cardPrefix}
-                          />
+                          {t`Create new list`}
+                        </Button>
+                      </Tooltip>
+                    </div>
+                  ) : (
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={collisionDetectionStrategy}
+                      autoScroll={{ canScroll }}
+                      onDragStart={handleDragStart}
+                      onDragOver={handleDragOver}
+                      onDragEnd={handleDragEnd}
+                    >
+                      <SortableContext
+                        items={listIds}
+                        strategy={horizontalListSortingStrategy}
+                      >
+                        <div className="flex w-max">
+                          <div className="min-w-[10px] md:min-w-8" />
+                          {lists.map((list) => (
+                            <List
+                              key={`list.${list.publicId}`}
+                              list={list}
+                              cardCount={
+                                (cardsByList[list.publicId] ?? list.cards)
+                                  .length
+                              }
+                              setSelectedPublicListId={(publicListId) => {
+                                setNewCardInitialDueDate(null);
+                                setSelectedPublicListId(publicListId);
+                              }}
+                            >
+                              <CardList
+                                listPublicId={list.publicId}
+                                cards={cardsByList[list.publicId] ?? list.cards}
+                                cardPrefix={boardData.workspace.cardPrefix}
+                                canEditCard={!!canEditCard}
+                                freezeHeight={dragCardsByList !== null}
+                                getCardHref={getCardHref}
+                              />
+                            </List>
+                          ))}
+                          <div className="min-w-[calc(100vw-18rem)] md:min-w-3" />
                         </div>
-                      ) : null}
-                    </DragOverlay>
-                  </DndContext>
-                )}
-              </>
-            ) : null}
-          </div>
-        )}
-        {contextMenu && (
-          <CardContextMenu
-            x={contextMenu.x}
-            y={contextMenu.y}
-            onClose={() => setContextMenu(null)}
-            onAction={handleCardContextMenuAction}
-            canEdit={!!canEditCard}
-          />
-        )}
+                      </SortableContext>
+                      {/* Portalled so the scroll container's stacking and offsets can't clip or shift it. */}
+                      {createPortal(
+                        <DragOverlay
+                          dropAnimation={activeCard ? undefined : null}
+                        >
+                          {activeCard ? (
+                            <div
+                              style={
+                                activeWidth ? { width: activeWidth } : undefined
+                              }
+                            >
+                              <CardPreview
+                                card={activeCard}
+                                cardPrefix={boardData.workspace.cardPrefix}
+                              />
+                            </div>
+                          ) : null}
+                        </DragOverlay>,
+                        document.body,
+                      )}
+                    </DndContext>
+                  )}
+                </>
+              ) : null}
+            </div>
+          )}
+        </CardContextMenu>
         {renderModalContent()}
       </div>
     </>

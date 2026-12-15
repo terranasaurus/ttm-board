@@ -1,15 +1,20 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { createAuthMiddleware } from "better-auth/api";
-import { env } from "next-runtime-env";
 
 import type { dbClient } from "@kan/db/client";
 import * as memberRepo from "@kan/db/repository/member.repo";
 import * as ttmMemberRepo from "@kan/db/repository/ttmMember.repo";
 import * as userRepo from "@kan/db/repository/user.repo";
+import * as workspaceRepo from "@kan/db/repository/workspace.repo";
 import { subscriber } from "@kan/email";
 import { createLogger } from "@kan/logger";
 import { createS3Client } from "@kan/shared";
+<<<<<<< HEAD
 import { allowedDomainsFromEnv, isEmailAllowed } from "@kan/shared/ttm-access";
+=======
+import { captureServerEvent } from "@kan/shared/analytics";
+import { env } from "@kan/shared/env";
+>>>>>>> upstream/main
 
 import { downloadImage } from "./utils";
 
@@ -41,16 +46,26 @@ export function createDatabaseHooks(db: dbClient) {
             if (!pendingInvitation) {
               return Promise.resolve(false);
             }
-
-            // Fall through to any additional checks below
           }
+<<<<<<< HEAD
           // Enforce allowed domains (all sign-up methods) if configured
           if (!isEmailAllowed(user.email, allowedDomainsFromEnv())) {
             return Promise.resolve(false);
+=======
+          const allowed = process.env.BETTER_AUTH_ALLOWED_DOMAINS?.split(",")
+            .map((d) => d.trim().toLowerCase())
+            .filter(Boolean);
+          if (allowed && allowed.length > 0) {
+            const domain = user.email.split("@")[1]?.toLowerCase();
+            if (!domain || !allowed.includes(domain)) {
+              return Promise.resolve(false);
+            }
+>>>>>>> upstream/main
           }
           return Promise.resolve(true);
         },
         async after(user: BetterAuthUser, _context: unknown) {
+<<<<<<< HEAD
           // TTM: people added to a workspace before they had an account
           // join it automatically, no invite link or email needed.
           try {
@@ -61,6 +76,9 @@ export function createDatabaseHooks(db: dbClient) {
           } catch (error) {
             log.error({ err: error }, "Error activating pending memberships");
           }
+=======
+          captureServerEvent(user.id, "user.signup");
+>>>>>>> upstream/main
 
           let avatarKey = user.image;
           const storageDomain = process.env.NEXT_PUBLIC_STORAGE_DOMAIN;
@@ -186,11 +204,42 @@ export function createMiddlewareHooks(db: dbClient) {
         if (userId && memberPublicId) {
           const member = await memberRepo.getByPublicId(db, memberPublicId);
 
-          if (member?.id) {
-            await memberRepo.acceptInvite(db, {
-              memberId: member.id,
-              userId,
-            });
+          if (member?.status === "invited" && !member.deletedAt) {
+            const user = await userRepo.getById(db, userId);
+            if (
+              user?.email.trim().toLowerCase() !==
+              member.email.trim().toLowerCase()
+            )
+              return;
+            await memberRepo.withWorkspaceLock(
+              db,
+              member.workspaceId,
+              async (connection) => {
+                const pending = await memberRepo.getByPublicId(
+                  connection,
+                  memberPublicId,
+                );
+                if (pending?.status !== "invited" || pending.deletedAt) return;
+                if (
+                  await workspaceRepo.isUserInWorkspace(
+                    connection,
+                    userId,
+                    pending.workspaceId,
+                  )
+                ) {
+                  await memberRepo.softDelete(connection, {
+                    memberId: pending.id,
+                    deletedBy: userId,
+                    deletedAt: new Date(),
+                  });
+                } else {
+                  await memberRepo.acceptInvite(connection, {
+                    memberId: pending.id,
+                    userId,
+                  });
+                }
+              },
+            );
           }
         }
       }

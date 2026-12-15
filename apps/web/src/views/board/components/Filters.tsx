@@ -1,13 +1,15 @@
 import { useRouter } from "next/router";
 import { t } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react";
 import {
-  HiMiniXMark,
   HiOutlineClock,
   HiOutlineSquare3Stack3D,
   HiOutlineTag,
   HiOutlineUserCircle,
 } from "react-icons/hi2";
 import { IoFilterOutline } from "react-icons/io5";
+
+import type { BoardDetailDtoOutputWorkspaceMembersItemStatus } from "@kan/api-client/hooks";
 
 import Avatar from "~/components/Avatar";
 import Button from "~/components/Button";
@@ -18,13 +20,15 @@ import {
   formatToArray,
   getAvatarUrl,
 } from "~/utils/helpers";
+import { getBoardFilterMembers } from "../memberFilters";
 
 interface Member {
   publicId: string;
+  status: BoardDetailDtoOutputWorkspaceMembersItemStatus;
   user: {
     name: string | null;
     image: string | null;
-    email: string;
+    email?: string;
   } | null;
 }
 
@@ -43,16 +47,19 @@ const Filters = ({
   position = "right",
   labels,
   members,
+  assignedMemberPublicIds,
   lists,
   isLoading,
 }: {
   position?: "left" | "right";
   labels: Label[];
   members: Member[];
+  assignedMemberPublicIds?: ReadonlySet<string>;
   lists: List[];
   isLoading: boolean;
 }) => {
   const router = useRouter();
+  const { i18n } = useLingui();
 
   const clearFilters = async () => {
     try {
@@ -71,21 +78,26 @@ const Filters = ({
     }
   };
 
-  const formattedMembers = members.map((member) => ({
+  const formattedMembers = getBoardFilterMembers(
+    members,
+    assignedMemberPublicIds,
+    i18n.locale,
+  ).map((member) => ({
     key: member.publicId,
-    value: formatMemberDisplayName(
+    value: `${formatMemberDisplayName(
       member.user?.name ?? null,
       member.user?.email ?? null,
-    ),
+    )}${member.status === "paused" ? ` (${t`Paused`})` : ""}`,
     selected: !!router.query.members?.includes(member.publicId),
     leftIcon: (
       <Avatar
-        size="xs"
+        size="2xs"
         name={member.user?.name ?? ""}
         imageUrl={
           member.user?.image ? getAvatarUrl(member.user.image) : undefined
         }
         email={member.user?.email ?? ""}
+        paused={member.status === "paused"}
       />
     ),
   }));
@@ -217,21 +229,9 @@ const Filters = ({
         groups={groups}
         handleSelect={handleSelect}
         position={position}
-        backLabel={t`Back`}
-        footer={
-          numOfFilters > 0 ? (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="flex w-full items-center rounded-[5px] p-2 text-[12px] font-semibold text-dark-900 hover:bg-light-200 dark:hover:bg-dark-300"
-            >
-              <HiMiniXMark size={16} className="mr-2" aria-hidden="true" />
-              {t`Clear filters`}
-            </button>
-          ) : undefined
-        }
+        onClear={numOfFilters > 0 ? clearFilters : undefined}
       >
-        <Button variant="secondary" disabled={isLoading}>
+        <Button variant="secondary" size="sm" disabled={isLoading}>
           <span className="flex items-center gap-2">
             <IoFilterOutline />
             <span className="hidden sm:inline">{t`Filter`}</span>
@@ -240,7 +240,7 @@ const Filters = ({
         {numOfFilters > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -right-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-light-100 bg-light-1000 text-[8px] font-[700] leading-none text-light-600 dark:border-dark-50 dark:bg-dark-1000 dark:text-dark-600"
+            className="pointer-events-none absolute -top-2.5 -right-2.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-light-100 bg-light-1000 text-[8px] leading-none font-bold text-light-600 dark:border-dark-50 dark:bg-dark-1000 dark:text-dark-600"
           >
             {numOfFilters}
           </span>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { format, isBefore, isSameYear, startOfDay } from "date-fns";
 import { HiOutlinePaperClip } from "react-icons/hi";
 import {
@@ -24,15 +25,17 @@ const Card = ({
   description,
   comments,
   attachments,
-  dueDate,
+  dueDate: dueDateIso,
 }: {
   title: string;
   ticketNumber?: string | null;
   labels: { name: string; colourCode: string | null }[];
   members: {
     publicId: string;
-    email: string;
-    user: { name: string | null; email: string; image: string | null } | null;
+    email?: string;
+    status: string;
+    user: { name: string | null; email?: string; image: string | null } | null;
+    icon?: ReactNode;
   }[];
   summary?: {
     hasDescription: boolean;
@@ -54,9 +57,10 @@ const Card = ({
   description: string | null;
   comments: { publicId: string }[];
   attachments: { publicId: string }[];
-  dueDate?: Date | null;
+  dueDate?: string | null;
 }) => {
   const { dateLocale } = useLocalisation();
+  const dueDate = dueDateIso ? new Date(dueDateIso) : null;
   const showYear = dueDate ? !isSameYear(dueDate, new Date()) : false;
   const isOverdue = dueDate ? isBefore(dueDate, startOfDay(new Date())) : false;
   const cardSummary = summary ?? {
@@ -85,13 +89,13 @@ const Card = ({
   const hasDueDate = !!dueDate;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-md border border-light-200 bg-light-50 px-3 py-2 text-sm text-neutral-900 dark:border-dark-200 dark:bg-dark-200 dark:text-dark-1000 dark:hover:bg-dark-300">
+    <div className="flex flex-col overflow-hidden rounded-lg bg-light-50 px-3 py-2 text-sm text-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/5 transition-colors hover:bg-white dark:bg-dark-200 dark:text-dark-1000 dark:shadow-none dark:ring-white/5 dark:hover:bg-dark-300">
       {ticketNumber && (
-        <span className="mb-1 text-xs text-light-700 dark:text-dark-800">
+        <span className="mb-1 text-xs text-light-800 dark:text-dark-800">
           {ticketNumber}
         </span>
       )}
-      <span className="break-words">{title}</span>
+      <span className="wrap-break-word">{title}</span>
       {labels.length ||
       members.length ||
       cardSummary.checklistItemCount > 0 ||
@@ -101,8 +105,9 @@ const Card = ({
       cardSummary.attachmentCount > 0 ? (
         <div className="mt-2 flex flex-col justify-end">
           <div className="space-x-0.5">
-            {labels.map((label) => (
+            {labels.map((label, index) => (
               <Badge
+                key={index}
                 value={label.name}
                 iconLeft={<LabelIcon colourCode={label.colourCode} />}
               />
@@ -111,11 +116,11 @@ const Card = ({
           <div className="mt-2 flex items-center justify-between gap-1">
             <div className="flex items-center gap-2">
               {cardSummary.hasDescription && (
-                <div className="flex items-center gap-1 text-light-700 dark:text-dark-800">
+                <div className="flex items-center gap-1 text-light-800 dark:text-dark-800">
                   <HiBars3BottomLeft className="h-4 w-4" />
                 </div>
               )}
-              {hasDueDate && dueDate && (
+              {dueDate && (
                 <div
                   className={twMerge(
                     "flex items-center gap-1",
@@ -133,23 +138,23 @@ const Card = ({
                 </div>
               )}
               {cardSummary.hasComments && (
-                <div className="flex items-center gap-1 text-light-700 dark:text-dark-800">
+                <div className="flex items-center gap-1 text-light-800 dark:text-dark-800">
                   <HiChatBubbleLeft className="h-4 w-4" />
                 </div>
               )}
               {cardSummary.attachmentCount > 0 && (
-                <div className="flex items-center gap-1 text-light-700 dark:text-dark-800">
+                <div className="flex items-center gap-1 text-light-800 dark:text-dark-800">
                   <HiOutlinePaperClip className="h-4 w-4" />
                 </div>
               )}
             </div>
             <div className="flex items-center justify-end gap-1">
               {cardSummary.checklistItemCount > 0 && (
-                <div className="flex items-center gap-1 rounded-full border-[1px] border-light-300 px-2 py-1 dark:border-dark-600">
+                <div className="flex items-center gap-1 rounded-full border border-light-300 px-2 py-1 dark:border-dark-600">
                   <CircularProgress
                     progress={progress || 2}
                     size="sm"
-                    className="flex-shrink-0"
+                    className="shrink-0"
                   />
                   <span className="text-[10px] text-light-900 dark:text-dark-950">
                     {cardSummary.completedChecklistItemCount}/
@@ -159,17 +164,20 @@ const Card = ({
               )}
               {members.length > 0 && (
                 <div className="isolate flex justify-end -space-x-1 overflow-hidden">
-                  {members.map(({ user, email }) => {
+                  {members.map(({ publicId, user, email, status, icon }) => {
                     const avatarUrl = user?.image
                       ? getAvatarUrl(user.image)
                       : undefined;
 
                     return (
                       <Avatar
+                        key={publicId}
                         name={user?.name ?? ""}
-                        email={user?.email ?? email}
+                        email={user?.email ?? email ?? ""}
                         imageUrl={avatarUrl}
+                        icon={icon}
                         size="sm"
+                        paused={status === "paused"}
                       />
                     );
                   })}

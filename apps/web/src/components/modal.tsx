@@ -1,5 +1,6 @@
 import { Dialog, Transition } from "@headlessui/react";
 import { Fragment } from "react";
+import { twMerge } from "tailwind-merge";
 
 import { useModal } from "~/providers/modal";
 
@@ -10,6 +11,7 @@ interface Props {
   isVisible?: boolean;
   closeOnClickOutside?: boolean;
   centered?: boolean;
+  className?: string;
 }
 
 const Modal: React.FC<Props> = ({
@@ -19,6 +21,7 @@ const Modal: React.FC<Props> = ({
   isVisible,
   closeOnClickOutside,
   centered = false,
+  className,
 }) => {
   const {
     isOpen,
@@ -38,7 +41,7 @@ const Modal: React.FC<Props> = ({
 
   const positionFromTopMap = {
     sm: "mt-[12vh]",
-    md: "mt-[25vh]",
+    md: "mt-[18vh]",
     lg: "mt-[50vh]",
   };
 
@@ -51,29 +54,34 @@ const Modal: React.FC<Props> = ({
       >
         <Transition.Child
           as={Fragment}
-          enter="ease-out duration-300"
+          enter="ease-out duration-150"
           enterFrom="opacity-0"
           enterTo="opacity-100"
-          leave="ease-in duration-200"
+          leave="ease-in duration-100"
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-light-50 bg-opacity-40 transition-opacity dark:bg-dark-50 dark:bg-opacity-40" />
+          <div className="fixed inset-0 bg-black/25 transition-opacity dark:bg-black/50" />
         </Transition.Child>
 
         <div className="fixed inset-0 z-50 w-screen overflow-y-auto">
-          <div className={`flex min-h-full justify-center p-4 text-center sm:p-0 ${centered ? "items-center" : "items-start sm:items-start"}`}>
+          <div
+            className={`flex min-h-full justify-center p-4 text-center sm:p-0 ${centered ? "items-center" : "items-start sm:items-start"}`}
+          >
             <Transition.Child
               as={Fragment}
-              enter="ease-out duration-300"
-              enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter="ease-out duration-150"
+              enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-[0.98]"
               enterTo="opacity-100 translate-y-0 sm:scale-100"
-              leave="ease-in duration-200"
+              leave="ease-in duration-100"
               leaveFrom="opacity-100 translate-y-0 sm:scale-100"
-              leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-[0.98]"
             >
               <Dialog.Panel
-                className={`relative ${centered ? "" : positionFromTopMap[positionFromTop]} w-full transform rounded-lg border border-light-600 bg-white/90 text-left shadow-3xl-light backdrop-blur-[6px] transition-all dark:border-dark-600 dark:bg-dark-100/90 dark:shadow-3xl-dark ${modalSizeMap[modalSize]}`}
+                className={twMerge(
+                  `relative ${centered ? "" : positionFromTopMap[positionFromTop]} w-full transform rounded-xl bg-white text-left shadow-3xl-light ring-1 ring-black/5 transition-all dark:bg-dark-100 dark:shadow-3xl-dark dark:ring-white/10 ${modalSizeMap[modalSize]}`,
+                  className,
+                )}
               >
                 {children}
               </Dialog.Panel>

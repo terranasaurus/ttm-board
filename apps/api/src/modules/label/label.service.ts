@@ -1,11 +1,15 @@
 import { Injectable, InternalServerErrorException } from "@nestjs/common";
 
-import { assertBoardAccess, assertPermission } from "@kan/api/utils/permissions";
 import * as boardRepo from "@kan/db/repository/board.repo";
 import * as cardRepo from "@kan/db/repository/card.repo";
 import * as labelRepo from "@kan/db/repository/label.repo";
+import {
+  assertBoardAccess,
+  assertPermission,
+} from "@kan/server/utils/permissions";
 
 import { assertFound } from "../../common/assert-found.util.js";
+import { publishBoardChange } from "../../common/realtime.js";
 import { db } from "../../common/session.util.js";
 
 @Injectable()
@@ -56,7 +60,10 @@ export class LabelService {
       boardId: board.id,
     });
 
-    if (!result) throw new InternalServerErrorException("Failed to create label");
+    if (!result)
+      throw new InternalServerErrorException("Failed to create label");
+
+    publishBoardChange(board.id);
 
     return {
       publicId: result.publicId,
@@ -89,7 +96,10 @@ export class LabelService {
       colourCode: input.colourCode,
     });
 
-    if (!result) throw new InternalServerErrorException("Failed to update label");
+    if (!result)
+      throw new InternalServerErrorException("Failed to update label");
+
+    publishBoardChange(label.boardId);
 
     return {
       publicId: result.publicId,
@@ -118,6 +128,8 @@ export class LabelService {
       deletedAt: new Date(),
       deletedBy: input.userId,
     });
+
+    publishBoardChange(label.boardId);
 
     return { success: true };
   }

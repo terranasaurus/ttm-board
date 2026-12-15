@@ -1,6 +1,8 @@
 import { createAuthEndpoint } from "better-auth/api";
 import { socialProviderList } from "better-auth/social-providers";
 
+import { env } from "@kan/shared/env";
+
 export const configuredProviders = socialProviderList.reduce<
   Record<
     string,
@@ -12,7 +14,6 @@ export const configuredProviders = socialProviderList.reduce<
       requireSelectAccount?: boolean;
       clientKey?: string;
       issuer?: string;
-      // Google-specific optional hints
       hostedDomain?: string;
       hd?: string;
     }
@@ -52,7 +53,6 @@ export const configuredProviders = socialProviderList.reduce<
     acc[provider].tenantId = "common";
     acc[provider].requireSelectAccount = true;
   }
-  // Add Google domain hint if allowed domains is configured
   if (
     provider === "google" &&
     Object.keys(acc).includes("google") &&
@@ -62,7 +62,6 @@ export const configuredProviders = socialProviderList.reduce<
       .map((d) => d.trim().toLowerCase())
       .filter(Boolean);
     if (allowed && allowed.length > 0) {
-      // Use the first domain as an authorization hint
       acc[provider].hostedDomain = allowed[0];
       acc[provider].hd = allowed[0];
     }
@@ -80,6 +79,11 @@ export const configuredProviders = socialProviderList.reduce<
   return acc;
 }, {});
 
+// Matches the web sign-in form: cloud always sends email.
+export const isEmailSignInEnabled = () =>
+  env("NEXT_PUBLIC_KAN_ENV") === "cloud" ||
+  env("NEXT_PUBLIC_DISABLE_EMAIL")?.toLowerCase() !== "true";
+
 export const socialProvidersPlugin = () => ({
   id: "social-providers-plugin",
   endpoints: {
@@ -93,6 +97,24 @@ export const socialProvidersPlugin = () => ({
           p.id.toLowerCase(),
         );
         return ctx.json(providers);
+      },
+    ),
+    // What a server offers, for clients that can't read its NEXT_PUBLIC_ env
+    // (the mobile app). Social includes generic OIDC, registered as "oidc".
+    getSignInMethods: createAuthEndpoint(
+      "/sign-in-methods",
+      {
+        method: "GET",
+      },
+      async (ctx) => {
+        return ctx.json({
+          social: ctx.context.socialProviders.map((p) => p.id.toLowerCase()),
+          credentials: ctx.context.options.emailAndPassword?.enabled === true,
+          emailCode: isEmailSignInEnabled(),
+          // Native clients only keep cookies with this prefix.
+          cookiePrefix:
+            ctx.context.options.advanced?.cookiePrefix ?? "better-auth",
+        });
       },
     ),
   },

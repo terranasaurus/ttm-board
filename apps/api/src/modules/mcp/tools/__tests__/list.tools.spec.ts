@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ListService } from "../../../list/list.service.js";
 import { ListTools } from "../list.tools.js";
 
-const mockListService = { create: vi.fn(), delete: vi.fn(), update: vi.fn() };
+const mockListService = {
+  get: vi.fn(),
+  create: vi.fn(),
+  delete: vi.fn(),
+  update: vi.fn(),
+};
 const user = { id: "user_1", email: "henry@kan.bn" };
 
 let tools: ListTools;
@@ -22,10 +27,36 @@ beforeEach(async () => {
 });
 
 describe("ListTools", () => {
+  it("passes the authenticated MCP user's id and the args through to get", async () => {
+    mockListService.get.mockResolvedValue({
+      id: 4,
+      publicId: "list_1",
+      name: "To do",
+      boardPublicId: "board_12345",
+    });
+
+    const result = await tools.getList(
+      { listPublicId: "list_12345" },
+      undefined,
+      { user },
+    );
+
+    expect(result).toEqual({
+      publicId: "list_1",
+      name: "To do",
+      boardPublicId: "board_12345",
+    });
+    expect(mockListService.get).toHaveBeenCalledWith({
+      listPublicId: "list_12345",
+      userId: "user_1",
+    });
+  });
+
   it("passes the authenticated MCP user's id and the args through to create", async () => {
     mockListService.create.mockResolvedValue({
       publicId: "list_1",
       name: "To do",
+      boardPublicId: "board_12345",
     });
 
     const result = await tools.createList(
@@ -34,7 +65,11 @@ describe("ListTools", () => {
       { user },
     );
 
-    expect(result).toEqual({ publicId: "list_1", name: "To do" });
+    expect(result).toEqual({
+      publicId: "list_1",
+      name: "To do",
+      boardPublicId: "board_12345",
+    });
     expect(mockListService.create).toHaveBeenCalledWith({
       name: "To do",
       boardPublicId: "board_12345",
@@ -62,6 +97,7 @@ describe("ListTools", () => {
     mockListService.update.mockResolvedValue({
       publicId: "list_12345",
       name: "Doing",
+      boardPublicId: "board_12345",
     });
 
     const result = await tools.updateList(
@@ -70,7 +106,11 @@ describe("ListTools", () => {
       { user },
     );
 
-    expect(result).toEqual({ publicId: "list_12345", name: "Doing" });
+    expect(result).toEqual({
+      publicId: "list_12345",
+      name: "Doing",
+      boardPublicId: "board_12345",
+    });
     expect(mockListService.update).toHaveBeenCalledWith({
       listPublicId: "list_12345",
       userId: "user_1",

@@ -1,15 +1,33 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { KanClient } from "../client.js";
 
 export function registerListTools(server: McpServer, client: KanClient): void {
-  server.tool(
-    "create_list",
-    "Create a new list inside a board",
+  server.registerTool(
+    "get_list",
     {
-      boardPublicId: z.string().describe("The board's public ID"),
-      name: z.string().describe("List name"),
+      description: "Get a list's name and its board's public ID",
+      inputSchema: z.object({
+        listPublicId: z.string().describe("The list's public ID"),
+      }),
+    },
+    async ({ listPublicId }) => {
+      const data = await client.request("GET", `/lists/${listPublicId}`);
+      return {
+        content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+      };
+    },
+  );
+
+  server.registerTool(
+    "create_list",
+    {
+      description: "Create a new list inside a board",
+      inputSchema: z.object({
+        boardPublicId: z.string().describe("The board's public ID"),
+        name: z.string().describe("List name"),
+      }),
     },
     async ({ boardPublicId, name }) => {
       const data = await client.request("POST", "/lists", {
@@ -22,16 +40,18 @@ export function registerListTools(server: McpServer, client: KanClient): void {
     },
   );
 
-  server.tool(
+  server.registerTool(
     "update_list",
-    "Update a list's name or position",
     {
-      listPublicId: z.string().describe("The list's public ID"),
-      name: z.string().optional().describe("New list name"),
-      index: z.number().int().optional().describe("New position index"),
+      description: "Update a list's name or position",
+      inputSchema: z.object({
+        listPublicId: z.string().describe("The list's public ID"),
+        name: z.string().optional().describe("New list name"),
+        index: z.number().int().optional().describe("New position index"),
+      }),
     },
     async ({ listPublicId, name, index }) => {
-      const data = await client.request("PUT", `/lists/${listPublicId}`, {
+      const data = await client.request("PATCH", `/lists/${listPublicId}`, {
         name,
         index,
       });
@@ -41,10 +61,14 @@ export function registerListTools(server: McpServer, client: KanClient): void {
     },
   );
 
-  server.tool(
+  server.registerTool(
     "delete_list",
-    "Delete a list and all its cards",
-    { listPublicId: z.string().describe("The list's public ID") },
+    {
+      description: "Delete a list and all its cards",
+      inputSchema: z.object({
+        listPublicId: z.string().describe("The list's public ID"),
+      }),
+    },
     async ({ listPublicId }) => {
       const data = await client.request("DELETE", `/lists/${listPublicId}`);
       return {

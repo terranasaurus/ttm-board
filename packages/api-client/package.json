@@ -11,6 +11,14 @@
     "./hooks": {
       "types": "./src/generated.ts",
       "default": "./src/generated.ts"
+    },
+    "./tab-id": {
+      "types": "./src/mutator/tab-id.ts",
+      "default": "./src/mutator/tab-id.ts"
+    },
+    "./config": {
+      "types": "./src/mutator/custom-fetch.ts",
+      "default": "./src/mutator/custom-fetch.ts"
     }
   },
   "license": "GPL-3.0",
@@ -24,8 +32,8 @@
     "generate": "orval"
   },
   "dependencies": {
-    "@tanstack/react-query": "catalog:",
-    "next-runtime-env": "^1.7.2"
+    "@kan/shared": "workspace:*",
+    "@tanstack/react-query": "catalog:"
   },
   "devDependencies": {
     "@kan/eslint-config": "workspace:*",
@@ -34,6 +42,7 @@
     "eslint": "catalog:",
     "orval": "^8.40.0",
     "prettier": "catalog:",
+    "react": "catalog:react19",
     "typescript": "catalog:"
   },
   "prettier": "@kan/prettier-config"
